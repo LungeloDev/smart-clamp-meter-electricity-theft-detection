@@ -13,6 +13,189 @@
 @if(data.error()){<div class="note warning" role="alert">{{data.error()}}</div>}
 @if(error()){<div class="note warning" role="alert">{{error()}}</div>}
 @if(message()){<div class="note" role="status">{{message()}}</div>}
+@if (analysisResult(); as run) {
+<section class="panel" aria-labelledby="completed-ai-result" aria-live="polite">
+
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">SAVED AI REVIEW</span>
+            <h2 id="completed-ai-result">Analysis findings</h2>
+
+            <p class="panel-description">
+                {{ run.completedAt | date:'dd MMM yyyy HH:mm':'+0200' }}
+                SAST · Source: {{ run.source ?? 'Unavailable' }}
+                · AI status: {{ display(run.aiStatus ?? 'unavailable') }}
+            </p>
+        </div>
+
+        <button class="button" type="button" (click)="analysisResult.set(null)">
+            Close findings
+        </button>
+    </div>
+
+    <div class="metrics-grid">
+        <app-metric-card label="Households supplied to analysis" [value]="run.coverage ?? 0" digitsInfo="1.0-0"
+            [description]="
+                (run.inventoryHouseholds ?? 0) +
+                ' households in the inventory.'
+            " />
+
+        <app-metric-card label="Validated AI findings" [value]="run.findings?.length ?? 0" digitsInfo="1.0-0"
+            tone="info" />
+
+        <app-metric-card label="Threshold conditions" [value]="run.candidates?.length ?? 0" digitsInfo="1.0-0"
+            description="Calculated by the application before AI review." />
+
+        <app-metric-card label="Data freshness" [value]="run.fresh ? 'Recent' : 'Stale / missing'"
+            [tone]="run.fresh ? 'success' : 'warning'" description="Freshness recorded when this analysis ran." />
+    </div>
+
+    @if (run.cached) {
+    <div class="note neutral">
+        This is the saved result for the current monitoring window.
+        Reusing it does not make another OpenAI request.
+    </div>
+    }
+
+    @if (!run.fresh) {
+    <div class="note warning">
+        The run detected stale or missing measurements.
+        Its findings cannot establish current network losses
+        or confirm theft.
+    </div>
+    }
+
+    @if (run.aiError) {
+    <div class="note warning" role="alert">
+        {{ run.aiError }}
+    </div>
+    }
+
+    @if (run.aiStatus === 'complete') {
+    @for (finding of run.findings ?? []; track finding.candidateId) {
+    <article class="mt-5 rounded-xl border border-emerald-100 bg-emerald-50/40 p-5">
+
+        <div class="panel-heading">
+            <div>
+                <span class="eyebrow">
+                    {{
+                    finding.priority === 'high'
+                    ? 'HIGH PRIORITY'
+                    : 'NORMAL PRIORITY'
+                    }}
+                </span>
+
+                <h3>
+                    {{
+                    analysisCandidate(finding.candidateId)?.title
+                    ?? display(finding.candidateId)
+                    }}
+                </h3>
+            </div>
+
+            <span class="status-badge" [attr.data-status]="
+                        finding.assessment === 'insufficient_evidence'
+                            ? 'warning'
+                            : 'neutral'
+                    ">
+                {{
+                finding.assessment === 'review_recommended'
+                ? 'Investigation recommended'
+                : 'Insufficient evidence'
+                }}
+            </span>
+        </div>
+
+        <p class="panel-description">
+            {{
+            finding.assessment === 'review_recommended'
+            ? 'The AI recommends reviewing this detected condition using the referenced application evidence.'
+            : 'The AI found insufficient evidence to draw a reliable conclusion about this condition. Gather the missing
+            measurements or investigation evidence.'
+            }}
+        </p>
+
+        @if (analysisCandidate(finding.candidateId); as candidate) {
+        <p class="panel-description">
+            Related asset:
+            <strong>
+                {{
+                candidate.meterId
+                ?? candidate.checkpointId
+                ?? 'Network'
+                }}
+            </strong>
+            · {{ display(candidate.type) }}.
+        </p>
+
+        @if (candidate.metrics) {
+        <dl class="detail-list">
+            @for (
+            item of metrics(candidate.metrics);
+            track item.label
+            ) {
+            <div>
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.value }}</dd>
+            </div>
+            }
+        </dl>
+        }
+        }
+
+        <h4 class="mt-4 text-sm font-bold text-slate-800">
+            AI-recommended checks
+        </h4>
+
+        <ul class="mt-2 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-600">
+            @for (action of finding.actions; track action) {
+            <li>{{ aiActionLabel(action) }}</li>
+            }
+        </ul>
+
+        <h4 class="mt-4 text-sm font-bold text-slate-800">
+            Evidence references
+        </h4>
+
+        <ul class="mt-2 space-y-1 text-xs leading-6 text-slate-500">
+            @for (evidence of finding.evidenceIds; track evidence) {
+            <li class="break-all">{{ evidence }}</li>
+            }
+        </ul>
+    </article>
+    } @empty {
+    <div class="note warning">
+        The AI request completed, but this run contains no validated
+        findings. This does not establish that the network is healthy.
+        Review the data coverage and threshold conditions.
+    </div>
+    }
+    } @else if (run.aiStatus === 'not_requested') {
+    <div class="note neutral">
+        The backend did not request an AI review for this run because
+        no threshold candidates had eligible evidence.
+        Review the recorded coverage and data-quality conditions.
+    </div>
+    } @else if (!run.aiError) {
+    <div class="note warning">
+        No completed AI review is available for this run.
+        Threshold detection and recorded incidents remain available
+        independently.
+    </div>
+    }
+
+    <div class="header-actions mt-5">
+        <a class="button" routerLink="/incidents">
+            Review incidents →
+        </a>
+    </div>
+
+    <p class="panel-description mt-4">
+        AI assessments support investigation.
+        Confirming theft requires a recorded human review.
+    </p>
+</section>
+}
 @if(data.loading()){<div class="note neutral">Loading authorised workspace data…</div>}
 <!-- <div class="note neutral">
  <strong>Data source: {{data.dataset()?.source??'not configured'}}.</strong>

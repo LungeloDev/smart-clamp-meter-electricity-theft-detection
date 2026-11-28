@@ -7,7 +7,14 @@ export const routes: Routes = [
     {
         path: '', canActivate: [authGuard], canActivateChild: [authGuard], loadComponent: () => import('./shared/app-shell/app-shell').then(m => m.AppShell), children: [
             { path: 'dashboard', loadComponent: operations, data: { view: 'dashboard' }, title: 'Dashboard | GridWatch' },
-            { path: 'network', loadComponent: operations, data: { view: 'network' }, title: 'Network | GridWatch' },
+            {
+                path: 'network',
+                loadComponent: () =>
+                    import('./pages/network-simulation/network-simulation')
+                        .then(m => m.NetworkSimulation),
+                title: 'Network topology | GridWatch',
+            },
+            // { path: 'network', loadComponent: operations, data: { view: 'network' }, title: 'Network | GridWatch' },
             { path: 'meters/:meterNumber', loadComponent: operations, data: { view: 'detail' }, title: 'Meter details | GridWatch' },
             { path: 'meters', loadComponent: operations, data: { view: 'meters' }, title: 'Households | GridWatch' },
             { path: 'alerts', loadComponent: operations, data: { view: 'alerts' }, title: 'Alerts | GridWatch' },

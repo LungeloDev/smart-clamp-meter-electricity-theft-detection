@@ -1,12 +1,12 @@
 <header class="page-header">
     <div>
-        <span class="eyebrow">INTERACTIVE SIMULATION</span>
+        <span class="eyebrow">NETWORK TOPOLOGY</span>
         <h1>Follow the electricity.</h1>
 
         <p class="page-description">
-            Trace power from the transformer through the distribution
-            checkpoint to each household. Use the scenario selector above
-            to introduce different network conditions.
+            Explore the recorded connections between transformers,
+            distribution checkpoints and household meters. Select a household
+            to inspect its saved reading and network assignment.
         </p>
     </div>
 
@@ -15,211 +15,502 @@
     </a>
 </header>
 
+@if (data.error()) {
+<div class="note warning" role="alert">
+    Some application data could not be loaded: {{ data.error() }}
+</div>
+}
+
 <div class="metrics-grid">
-    <app-metric-card label="Supply at transformer" [value]="simulation.transformerSupplyKw()" unit="kW" tone="success"
-        description="Power before expected technical losses." />
+    <app-metric-card label="Registered households" [value]="meters().length" digitsInfo="1.0-0" tone="info"
+        [description]="
+            groups().length + ' transformer groups · ' +
+            checkpointCount() + ' checkpoint branches'
+        " />
 
-    <app-metric-card label="Distribution checkpoint" [value]="simulation.checkpointPowerKw()" unit="kW" tone="info"
-        description="Power available downstream of technical losses." />
+    <app-metric-card label="Reporting meters" [value]="reportingCount()" digitsInfo="1.0-0" tone="success"
+        [description]="
+            'Saved readings within the ' +
+            staleMinutes() +
+            '-minute freshness threshold.'
+        " />
 
-    <app-metric-card label="Simulated unmetered load" [value]="simulation.totals().unmeteredPowerKw" unit="kW" [tone]="
-      simulation.totals().unmeteredPowerKw > 0
-        ? 'warning'
-        : 'neutral'
-    " description="Known only because this is a controlled simulation." />
+    <app-metric-card label="Readings needing attention" [value]="staleCount() + unavailableCount()" digitsInfo="1.0-0"
+        [tone]="
+            staleCount() + unavailableCount()
+                ? 'warning'
+                : 'neutral'
+        " [description]="
+            staleCount() + ' stale · ' +
+            unavailableCount() + ' unavailable'
+        " />
 
-    <app-metric-card label="Unexplained proportion" [value]="simulation.unexplainedLossPercentage()" unit="%" [tone]="
-      (simulation.unexplainedLossPercentage() ?? 0) > 0
-        ? 'danger'
-        : 'neutral'
-    " description="Unexplained difference as a percentage of supply." />
+    <app-metric-card label="Accessible active incidents" [value]="activeIncidents().length" digitsInfo="1.0-0"
+        [tone]="activeIncidents().length ? 'warning' : 'neutral'" [description]="
+            auth.isAdmin()
+                ? 'All accessible cases awaiting closure.'
+                : 'Cases assigned to your account awaiting closure.'
+        " />
 </div>
 
-<div class="two-column">
-    <app-network-diagram title="Transformer and household connections" />
+<section class="panel topology-panel" aria-labelledby="topology-heading">
 
-    <div class="stack">
-        <section class="panel">
-            <div class="panel-heading">
-                <div>
-                    <span class="eyebrow">SCENARIO BRIEF</span>
-                    <h2>{{ simulation.currentScenario().name }}</h2>
-                </div>
-            </div>
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">RECORDED CONNECTIONS</span>
+            <h2 id="topology-heading">
+                Transformer → checkpoint → household
+            </h2>
 
-            <p class="scenario-description">
-                {{ simulation.currentScenario().description }}
+            <p class="panel-description">
+                {{ visibleMeters().length }} of
+                {{ meters().length }} registered households shown.
+                {{ sourceSummary() }}
             </p>
+        </div>
 
-            @switch (simulation.scenario()) {
-            @case ('normal') {
-            <div class="scenario-explanation">
-                <strong>Expected observation</strong>
-                <p>
-                    Household readings match their simulated actual
-                    consumption. The remaining supply difference is the
-                    expected 3% technical loss.
-                </p>
-            </div>
-            }
+        <button class="button" type="button" (click)="resetFilters()">
+            Reset filters
+        </button>
+    </div>
 
-            @case ('suspected-loss') {
-            <div class="scenario-explanation warning">
-                <strong>Expected observation</strong>
-                <p>
-                    EKM-100003 reports 45% of its actual simulated load.
-                    The remaining 55% creates an unexplained network
-                    difference after technical losses are removed.
-                </p>
-            </div>
-            }
+    <div class="topology-filters">
+        <label>
+            Search households
 
-            @case ('unmetered-connection') {
-            <div class="scenario-explanation warning">
-                <strong>Expected observation</strong>
-                <p>
-                    Registered household meters report correctly, but an
-                    additional downstream load is absent from their total.
-                </p>
-            </div>
-            }
+            <input type="search" placeholder="Meter, household or location" [ngModel]="search()"
+                (ngModelChange)="search.set($event); page.set(0)" />
+        </label>
 
-            @case ('communication-failure') {
-            <div class="scenario-explanation">
-                <strong>Expected observation</strong>
-                <p>
-                    EKM-100004 stops reporting. Its load continues in the
-                    simulation, but the complete reported total and
-                    unexplained-loss calculation become unavailable.
-                </p>
-            </div>
-            }
-            }
-        </section>
+        <label>
+            Transformer
 
-        <section class="panel">
-            <div class="panel-heading">
+            <select [ngModel]="transformerFilter()" (ngModelChange)="chooseTransformer($event)">
+
+                <option value="">All transformers</option>
+
+                @for (transformer of groups(); track transformer.id) {
+                <option [value]="transformer.id">
+                    {{ transformer.label }}
+                </option>
+                }
+            </select>
+        </label>
+
+        <label>
+            Checkpoint
+
+            <select [ngModel]="checkpointFilter()" (ngModelChange)="checkpointFilter.set($event); page.set(0)">
+
+                <option value="">All checkpoints</option>
+
+                @for (checkpoint of checkpointOptions(); track checkpoint.key) {
+                <option [value]="checkpoint.key">
+                    {{ checkpoint.label }}
+                </option>
+                }
+            </select>
+        </label>
+
+        <label>
+            Reading status
+
+            <select [ngModel]="stateFilter()" (ngModelChange)="stateFilter.set($event); page.set(0)">
+
+                <option value="">All statuses</option>
+                <option value="reporting">Reporting</option>
+                <option value="stale">Stale reading</option>
+                <option value="unavailable">Unavailable</option>
+            </select>
+        </label>
+    </div>
+
+    <div class="topology-legend" aria-label="Topology legend">
+        <span>
+            <i class="legend-dot reporting"></i>
+            Reporting
+        </span>
+
+        <span>
+            <i class="legend-dot stale"></i>
+            Stale reading
+        </span>
+
+        <span>
+            <i class="legend-dot unavailable"></i>
+            Unavailable
+        </span>
+
+        <span>
+            <b class="incident-marker">!</b>
+            Accessible active incident
+        </span>
+    </div>
+
+    @if (data.loading()) {
+    <p class="topology-empty" role="status">
+        Loading saved network records…
+    </p>
+    } @else if (!meters().length) {
+    <p class="topology-empty">
+        No household meters are available. Load the dataset
+        or check your account access.
+    </p>
+    } @else if (!visibleMeters().length) {
+    <p class="topology-empty">
+        No households match these filters.
+        Reset the filters to show the network.
+    </p>
+    } @else {
+    <p class="topology-hint">
+        Select any household. On smaller screens, scroll the
+        diagram horizontally to explore its branches.
+    </p>
+
+    <div class="topology-scroll" tabindex="0" role="region" aria-label="Scrollable network topology">
+
+        @for (transformer of visibleGroups(); track transformer.id) {
+        <section class="transformer-tree" [style.--branch-count]="transformer.branches.length"
+            [attr.aria-label]="transformer.label">
+
+            <div class="transformer-node">
+                <span class="node-symbol" aria-hidden="true">ϟ</span>
+
                 <div>
-                    <span class="eyebrow">CHECKPOINT CP-001</span>
-                    <h2>Distribution balance</h2>
+                    <span class="node-kind">Transformer</span>
+                    <strong>{{ transformer.label }}</strong>
+                    <small>
+                        {{ transformerTotal(transformer) }}
+                        registered households
+                    </small>
                 </div>
             </div>
+
+            <div class="transformer-stem" aria-hidden="true"></div>
+
+            <div class="checkpoint-grid">
+                @for (branch of transformer.branches; track branch.key) {
+                <section class="checkpoint-branch" [attr.aria-label]="branch.label">
+
+                    <div class="branch-stem" aria-hidden="true"></div>
+
+                    <div class="checkpoint-node">
+                        <span class="node-kind">
+                            Distribution checkpoint
+                        </span>
+
+                        <strong>{{ branch.label }}</strong>
+
+                        <small>
+                            {{ branch.meters.length }} shown /
+                            {{ branchTotal(branch) }} connected
+                        </small>
+                    </div>
+
+                    <div class="household-grid">
+                        @for (meter of branch.meters; track meter.id) {
+                        <button type="button" class="household-node" [attr.data-state]="readingState(meter)"
+                            [class.selected]="selectedId() === meter.id" [attr.aria-pressed]="selectedId() === meter.id"
+                            [attr.aria-label]="nodeLabel(meter)" [title]="nodeLabel(meter)"
+                            (click)="selectedId.set(meter.id)">
+
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                aria-hidden="true">
+                                <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" />
+                            </svg>
+
+                            <strong>
+                                {{ meter.householdId || meter.id }}
+                            </strong>
+
+                            <small>
+                                @if (number(meter.powerKw) === null) {
+                                —
+                                } @else {
+                                {{ meter.powerKw | number:'1.1-1' }} kW
+                                }
+                            </small>
+
+                            @if (meterIncidentCounts().get(meter.id)) {
+                            <span class="household-incident" aria-hidden="true">
+                                !
+                            </span>
+                            }
+                        </button>
+                        }
+                    </div>
+                </section>
+                }
+            </div>
+        </section>
+        }
+    </div>
+    }
+</section>
+
+@if (unlinkedCount()) {
+<div class="note warning">
+    {{ unlinkedCount() }} household records have an incomplete transformer
+    or checkpoint assignment. They appear in an unassigned group;
+    their connections need verification.
+</div>
+}
+
+@if (
+expectedCount() !== null &&
+!data.loading() &&
+expectedCount() !== meters().length
+) {
+<div class="note warning">
+    Dataset metadata expects {{ expectedCount() }} households,
+    while {{ meters().length }} meter records are available.
+</div>
+}
+
+<div class="two-column network-details">
+    <section class="panel table-panel" aria-labelledby="household-register">
+
+        <div class="panel-heading">
+            <div>
+                <span class="eyebrow">HOUSEHOLD REGISTER</span>
+                <h2 id="household-register">Saved meter readings</h2>
+
+                <p class="panel-description">
+                    The register uses the same filters as the topology.
+                    Zero consumption remains distinct from unavailable telemetry.
+                </p>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Meter / household</th>
+                        <th scope="col">Checkpoint</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="numeric">Saved reading</th>
+                        <th scope="col">Details</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @for (meter of pageMeters(); track meter.id) {
+                    <tr [class.selected-row]="selectedId() === meter.id">
+                        <td>
+                            <button class="meter-select" type="button" (click)="selectedId.set(meter.id)">
+                                {{ meter.id }}
+                            </button>
+
+                            <small class="table-secondary">
+                                {{ meter.householdId }} · {{ meter.location }}
+                            </small>
+                        </td>
+
+                        <td>
+                            {{ meter.checkpointId || 'Unassigned' }}
+                        </td>
+
+                        <td>
+                            <span class="reading-badge" [attr.data-state]="readingState(meter)">
+                                {{ stateLabel(meter) }}
+                            </span>
+                        </td>
+
+                        <td class="numeric">
+                            @if (number(meter.powerKw) === null) {
+                            <span class="muted">Unavailable</span>
+                            } @else {
+                            {{ meter.powerKw | number:'1.2-2' }} kW
+                            }
+                        </td>
+
+                        <td>
+                            <a class="text-link" [routerLink]="['/meters', meter.id]">
+                                View →
+                            </a>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr>
+                        <td colspan="5">No matching household records.</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <nav class="register-pagination" aria-label="Household register pages">
+
+            <span>
+                {{ visibleMeters().length }} households ·
+                Page {{ currentPage() + 1 }} of {{ pageCount() }}
+            </span>
+
+            <div>
+                <button class="button" type="button" [disabled]="currentPage() === 0"
+                    (click)="page.set(currentPage() - 1)">
+                    Previous
+                </button>
+
+                <button class="button" type="button" [disabled]="currentPage() + 1 >= pageCount()"
+                    (click)="page.set(currentPage() + 1)">
+                    Next
+                </button>
+            </div>
+        </nav>
+    </section>
+
+    <aside class="stack" aria-label="Selected household details" aria-live="polite">
+
+        @if (selectedMeter(); as meter) {
+        <section class="panel selected-panel">
+            <span class="eyebrow">SELECTED HOUSEHOLD</span>
+
+            <h2>{{ meter.householdId || meter.id }}</h2>
+            <p class="panel-description">{{ meter.location }}</p>
+
+            <span class="reading-badge" [attr.data-state]="readingState(meter)">
+                {{ stateLabel(meter) }}
+            </span>
 
             <dl class="detail-list">
                 <div>
-                    <dt>Checkpoint power</dt>
+                    <dt>Meter</dt>
+                    <dd>{{ meter.id }}</dd>
+                </div>
+
+                <div>
+                    <dt>Transformer</dt>
+                    <dd>{{ meter.transformerId || 'Unassigned' }}</dd>
+                </div>
+
+                <div>
+                    <dt>Checkpoint</dt>
+                    <dd>{{ meter.checkpointId || 'Unassigned' }}</dd>
+                </div>
+
+                <div>
+                    <dt>Saved power</dt>
                     <dd>
-                        {{ simulation.checkpointPowerKw() | number: '1.2-2' }} kW
+                        @if (number(meter.powerKw) === null) {
+                        Unavailable
+                        } @else {
+                        {{ meter.powerKw | number:'1.2-2' }} kW
+                        }
                     </dd>
                 </div>
 
                 <div>
-                    <dt>Available reported readings</dt>
+                    <dt>Reading timestamp</dt>
+                    <dd>{{ formatTime(meter.at) }}</dd>
+                </div>
+
+                <div>
+                    <dt>Last received</dt>
+                    <dd>{{ formatTime(meter.lastSeenAt) }}</dd>
+                </div>
+
+                <div>
+                    <dt>Data source</dt>
+                    <dd>{{ sourceLabel(meter.source) }}</dd>
+                </div>
+
+                <div>
+                    <dt>Accessible active incidents</dt>
+                    <dd>{{ meterIncidentCounts().get(meter.id) || 0 }}</dd>
+                </div>
+            </dl>
+
+            <a class="button primary" [routerLink]="['/meters', meter.id]">
+                Open meter details ↗
+            </a>
+        </section>
+
+        <section class="panel">
+            <span class="eyebrow">SAVED CHECKPOINT ANALYSIS</span>
+            <h2>{{ selectedBranch()?.label }}</h2>
+
+            @if (selectedBalance(); as balance) {
+            <p class="panel-description">
+                Last analysis completed
+                {{ formatTime(data.run()?.completedAt) }}.
+                These are saved analysis values, rather than
+                current household totals.
+            </p>
+
+            <dl class="detail-list">
+                <div>
+                    <dt>Checkpoint supply</dt>
                     <dd>
-                        {{
-                        simulation.totals().availableReportedPowerKw
-                        | number: '1.2-2'
-                        }} kW
+                        @if (balance.supplyKw === null) {
+                        Unavailable
+                        } @else {
+                        {{ balance.supplyKw | number:'1.2-2' }} kW
+                        }
                     </dd>
                 </div>
 
                 <div>
-                    <dt>Telemetry</dt>
+                    <dt>Reported consumption</dt>
                     <dd>
-                        {{
-                        simulation.telemetryComplete()
-                        ? 'Complete'
-                        : 'Incomplete'
-                        }}
+                        @if (balance.reportedKw === null) {
+                        Unavailable
+                        } @else {
+                        {{ balance.reportedKw | number:'1.2-2' }} kW
+                        }
                     </dd>
                 </div>
 
                 <div>
                     <dt>Unexplained difference</dt>
                     <dd>
-                        @if (simulation.unexplainedLossKw() === null) {
+                        @if (balance.lossKw === null) {
                         Unavailable
                         } @else {
-                        {{ simulation.unexplainedLossKw() | number: '1.2-2' }} kW
+                        {{ balance.lossKw | number:'1.2-2' }} kW
+                        }
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Unexplained proportion</dt>
+                    <dd>
+                        @if (balance.lossPercent === null) {
+                        Unavailable
+                        } @else {
+                        {{ balance.lossPercent | number:'1.2-2' }}%
                         }
                     </dd>
                 </div>
             </dl>
+            } @else {
+            <p class="panel-description">
+                No unambiguous saved balance is available for this checkpoint.
+                Checkpoint supply and unmetered load cannot be inferred
+                from household readings alone.
+            </p>
+            }
+
+            <a class="button" routerLink="/analysis">
+                View analysis →
+            </a>
         </section>
-    </div>
+        } @else {
+        <section class="panel">
+            <h2>Select a household</h2>
+
+            <p class="panel-description">
+                Choose a node in the topology or a meter in the register
+                to inspect its connections.
+            </p>
+        </section>
+        }
+    </aside>
 </div>
 
-<section class="panel table-panel">
-    <div class="panel-heading">
-        <div>
-            <span class="eyebrow">CONNECTED HOUSEHOLDS</span>
-            <h2>Live meter comparison</h2>
-            <p class="panel-description">
-                Actual consumption is simulator ground truth.
-            </p>
-        </div>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th scope="col">Meter</th>
-                    <th scope="col">Location</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" class="numeric">Simulated actual</th>
-                    <th scope="col" class="numeric">Reported</th>
-                    <th scope="col" class="numeric">Difference</th>
-                    <th scope="col">Details</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                @for (meter of simulation.readings(); track meter.meterNumber) {
-                <tr>
-                    <td>{{ meter.meterNumber }}</td>
-                    <td>{{ meter.location }}</td>
-
-                    <td>
-                        <span class="status-badge" [attr.data-status]="meter.status">
-                            {{ meter.status }}
-                        </span>
-                    </td>
-
-                    <td class="numeric">
-                        {{ meter.actualPowerKw | number: '1.2-2' }} kW
-                    </td>
-
-                    <td class="numeric">
-                        @if (meter.reportedPowerKw === null) {
-                        <span class="muted">Unavailable</span>
-                        } @else {
-                        {{ meter.reportedPowerKw | number: '1.2-2' }} kW
-                        }
-                    </td>
-
-                    <td class="numeric" [class.danger-text]="(meter.differenceKw ?? 0) > 0.1">
-                        @if (meter.differenceKw === null) {
-                        —
-                        } @else {
-                        {{ meter.differenceKw | number: '1.2-2' }} kW
-                        }
-                    </td>
-
-                    <td>
-                        <a class="text-link" [routerLink]="['/meters', meter.meterNumber]">
-                            View →
-                        </a>
-                    </td>
-                </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</section>
-
 <div class="note neutral">
-    A checkpoint difference identifies an imbalance within the
-    downstream network. In a real deployment, additional measurements
-    and investigation would be needed to locate and explain it.
+    Connections are drawn from stored transformer and checkpoint assignments;
+    they are not a geographic survey. A network discrepancy identifies a
+    condition for investigation and does not establish electricity theft.
 </div>
