@@ -1,0 +1,86 @@
+<section class="chart-card">
+    <header class="panel-header">
+        <div>
+            <span class="eyebrow">POWER READINGS</span>
+            <h2>{{ title() }}</h2>
+
+            <p>
+                @if (meterNumber()) {
+                Meter {{ meterNumber() }}
+                } @else {
+                Network supply, reported consumption and unexplained loss
+                }
+            </p>
+        </div>
+
+        <span class="sample-count">
+            {{ chart().sampleCount }} samples
+        </span>
+    </header>
+
+    <div class="series-summary">
+        @for (series of chart().series; track series.name) {
+        <div class="summary-item">
+            <span class="series-label">
+                <i [style.background]="series.color"></i>
+                {{ series.name }}
+            </span>
+
+            <strong>
+                @if (series.latestValue === null) {
+                <span class="unavailable">Unavailable</span>
+                } @else {
+                {{ series.latestValue | number: '1.2-2' }}
+                <small>kW</small>
+                }
+            </strong>
+        </div>
+        }
+    </div>
+
+    <div class="chart-scroll">
+        <svg viewBox="0 0 900 320" class="chart" role="img"
+            [attr.aria-label]="title() + '. Power in kilowatts over simulated elapsed time.'">
+            <text class="axis-title" x="24" y="20">kW</text>
+
+            @for (tick of chart().yTicks; track tick.value) {
+            <line class="grid-line" x1="64" x2="860" [attr.y1]="tick.position" [attr.y2]="tick.position" />
+
+            <text class="tick-label" x="50" [attr.y]="tick.position + 4" text-anchor="end">
+                {{ tick.value | number: '1.0-1' }}
+            </text>
+            }
+
+            @for (tick of chart().xTicks; track $index) {
+            <text class="tick-label" [attr.x]="tick.position" y="290" text-anchor="middle">
+                {{ tick.label }}
+            </text>
+            }
+
+            @for (series of chart().series; track series.name) {
+            <path class="series-path" [attr.d]="series.path" [attr.stroke]="series.color" />
+
+            @if (series.latestY !== null) {
+            <circle [attr.cx]="series.latestX" [attr.cy]="series.latestY" r="4" [attr.fill]="series.color"
+                stroke="#ffffff" stroke-width="2" />
+            }
+            }
+
+            <text class="axis-title" x="860" y="315" text-anchor="end">
+                Simulated elapsed time
+            </text>
+        </svg>
+    </div>
+
+    <footer class="chart-footer">
+        <span>
+            @if (simulation.isRunning()) {
+            Updating as the simulation runs
+            } @else {
+            Start or step the simulation to add readings
+            }
+        </span>
+
+        <span>Missing telemetry appears as a gap.</span>
+    </footer>
+</section>

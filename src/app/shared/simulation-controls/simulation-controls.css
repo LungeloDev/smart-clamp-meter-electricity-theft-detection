@@ -1,0 +1,206 @@
+:host {
+    display: block;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+}
+
+.control-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-right: auto;
+}
+
+.control-heading strong,
+.control-heading span,
+.field>span,
+.clock>span {
+    display: block;
+}
+
+.control-heading strong {
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.control-heading div>span {
+    margin-top: 5px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.status-dot {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #94a3b8;
+}
+
+.status-dot.running {
+    background: #10b981;
+    box-shadow: 0 0 0 5px #ecfdf5;
+}
+
+.control-fields,
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.field>span,
+.clock>span {
+    margin-bottom: 6px;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+select {
+    min-height: 40px;
+    padding: 8px 30px 8px 12px;
+    border: 1px solid #dbe3eb;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.scenario-field select {
+    max-width: 220px;
+}
+
+.clock {
+    min-width: 96px;
+    padding-left: 8px;
+}
+
+.clock strong {
+    color: #0f172a;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.actions {
+    align-self: center;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 160ms ease;
+}
+
+.button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.primary {
+    background: #047857;
+    color: #ffffff;
+}
+
+.primary:hover {
+    background: #065f46;
+}
+
+.secondary {
+    background: #ffffff;
+    border-color: #dbe3eb;
+    color: #475569;
+}
+
+.secondary:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.scenario-description {
+    flex-basis: 100%;
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.scenario-description span {
+    color: #64748b;
+}
+
+button:focus-visible,
+select:focus-visible {
+    outline: 3px solid #6ee7b7;
+    outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+    .controls {
+        gap: 18px;
+        padding: 16px;
+    }
+
+    .control-heading,
+    .control-fields {
+        width: 100%;
+    }
+
+    .control-fields {
+        flex-wrap: wrap;
+    }
+
+    .scenario-field {
+        flex: 1;
+        min-width: 180px;
+    }
+
+    .scenario-field select {
+        width: 100%;
+        max-width: none;
+    }
+
+    .actions {
+        width: 100%;
+    }
+
+    .actions .primary {
+        flex: 1;
+    }
+}

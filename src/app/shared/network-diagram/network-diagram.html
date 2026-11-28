@@ -1,0 +1,94 @@
+<section class="network-card">
+    <header class="panel-header">
+        <div>
+            <span class="eyebrow">NETWORK TOPOLOGY</span>
+            <h2>{{ title() }}</h2>
+            <p>Transformer → checkpoint → household meters</p>
+        </div>
+
+        <span class="simulation-badge">Simulated network</span>
+    </header>
+
+    <div class="legend" aria-label="Network status legend">
+        <span><i class="online"></i> Online</span>
+        <span><i class="warning"></i> Anomaly</span>
+        <span><i class="offline"></i> No telemetry</span>
+    </div>
+
+    <div class="diagram-scroll">
+        <svg class="diagram" viewBox="0 0 1000 660" role="group"
+            aria-label="Interactive electricity network. Select a household meter to inspect it.">
+            <g class="connections" aria-hidden="true">
+                @for (connection of connections(); track connection.id) {
+                <path [attr.d]="connection.path" [attr.data-status]="connection.status"
+                    [class.flowing]="simulation.isRunning()" />
+                }
+            </g>
+
+            @for (node of nodes(); track node.id) {
+            <g class="node" [class.interactive]="node.type === 'meter'"
+                [class.selected]="simulation.selectedMeterNumber() === node.id" [attr.data-status]="node.status"
+                [attr.transform]="nodeTransform(node)" [attr.role]="node.type === 'meter' ? 'button' : 'group'"
+                [attr.tabindex]="node.type === 'meter' ? 0 : null"
+                [attr.aria-label]="node.label + ', ' + node.id + ', ' + node.status" [attr.aria-pressed]="
+            node.type === 'meter'
+              ? simulation.selectedMeterNumber() === node.id
+              : null
+          " (click)="selectNode(node)" (keydown.enter)="selectNode(node)"
+                (keydown.space)="$event.preventDefault(); selectNode(node)">
+                <circle class="node-halo" r="32" />
+                <circle class="node-circle" r="25" />
+
+                <path class="node-icon" [attr.d]="nodeIcon(node)" aria-hidden="true" />
+
+                <circle class="node-status" cx="19" cy="-19" r="6" />
+
+                <rect class="label-background" x="-110" y="37" width="220" height="61" rx="12" />
+
+                <text class="node-label" text-anchor="middle" y="55">
+                    {{ node.label }}
+                </text>
+
+                <text class="node-reading" text-anchor="middle" y="77">
+                    @if (node.powerKw === null) {
+                    No telemetry
+                    } @else {
+                    {{ node.powerKw | number: '1.2-2' }} kW
+                    }
+                </text>
+            </g>
+            }
+        </svg>
+    </div>
+
+    @if (showDetails()) {
+    @if (simulation.selectedMeter(); as meter) {
+    <div class="meter-details">
+        <div>
+            <span class="detail-label">Selected meter</span>
+            <strong>{{ meter.meterNumber }}</strong>
+            <span>{{ meter.location }}</span>
+        </div>
+
+        <div>
+            <span class="detail-label">Reported consumption</span>
+            <strong>
+                @if (meter.reportedPowerKw === null) {
+                Unavailable
+                } @else {
+                {{ meter.reportedPowerKw | number: '1.2-2' }} kW
+                }
+            </strong>
+        </div>
+
+        <a [routerLink]="['/meters', meter.meterNumber]">
+            View meter <span aria-hidden="true">↗</span>
+        </a>
+    </div>
+    } @else {
+    <p class="selection-hint">
+        Select a household meter to inspect its current reading.
+    </p>
+    }
+    }
+</section>

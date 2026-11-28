@@ -1,0 +1,197 @@
+<header class="page-header">
+    <div>
+        <span class="eyebrow">SCENARIO INTELLIGENCE</span>
+        <h1>AI analysis</h1>
+
+        <p class="page-description">
+            Generate an evidence summary and suggested investigation steps
+            from the current simulation snapshot.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        @if (report()) {
+        <button class="button" type="button" (click)="clearAnalysis()">
+            Clear
+        </button>
+        }
+
+        <button class="button primary" type="button" (click)="generateAnalysis()">
+            {{ report() ? 'Refresh analysis' : 'Generate analysis' }}
+            <span aria-hidden="true">↗</span>
+        </button>
+    </div>
+</header>
+
+<div class="analysis-mode">
+    <span class="mode-symbol" aria-hidden="true">✦</span>
+
+    <div>
+        <strong>Local simulation insights</strong>
+        <p>
+            This testing version uses deterministic rules.
+            No external AI model is connected.
+        </p>
+    </div>
+
+    <span class="mode-badge">Demo engine</span>
+</div>
+
+@if (report(); as result) {
+@if (reportIsOlder()) {
+<div class="note warning">
+    <strong>This report describes an earlier snapshot.</strong>
+    Refresh the analysis to use the current scenario and readings.
+</div>
+}
+
+<section class="analysis-hero" [attr.data-status]="result.status">
+    <div class="report-meta">
+        <span class="status-badge" [attr.data-status]="result.status">
+            {{
+            result.status === 'healthy'
+            ? 'Balanced'
+            : result.status === 'incomplete'
+            ? 'Incomplete telemetry'
+            : 'Investigation recommended'
+            }}
+        </span>
+
+        <span>
+            {{ result.scenarioName }}
+            · {{ formatTime(result.elapsedSeconds) }}
+        </span>
+    </div>
+
+    <h2>{{ result.headline }}</h2>
+    <p>{{ result.summary }}</p>
+</section>
+
+<div class="two-column">
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <span class="eyebrow">OBSERVATIONS</span>
+                <h2>What the snapshot shows</h2>
+            </div>
+        </div>
+
+        <div class="finding-list">
+            @for (finding of result.findings; track finding.title) {
+            <article class="finding" [attr.data-tone]="finding.tone">
+                <span class="finding-indicator" aria-hidden="true"></span>
+
+                <div>
+                    <h3>{{ finding.title }}</h3>
+                    <p>{{ finding.description }}</p>
+                </div>
+            </article>
+            }
+        </div>
+    </section>
+
+    <div class="stack">
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">SNAPSHOT EVIDENCE</span>
+                    <h2>Power balance</h2>
+                </div>
+            </div>
+
+            <dl class="detail-list">
+                <div>
+                    <dt>Transformer supply</dt>
+                    <dd>{{ result.supplyKw | number: '1.2-2' }} kW</dd>
+                </div>
+
+                <div>
+                    <dt>Expected technical loss</dt>
+                    <dd>{{ result.technicalLossKw | number: '1.2-2' }} kW</dd>
+                </div>
+
+                <div>
+                    <dt>Reported consumption</dt>
+                    <dd>
+                        @if (result.reportedKw === null) {
+                        Unavailable
+                        } @else {
+                        {{ result.reportedKw | number: '1.2-2' }} kW
+                        }
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Unexplained difference</dt>
+                    <dd>
+                        @if (result.unexplainedLossKw === null) {
+                        Unavailable
+                        } @else {
+                        {{ result.unexplainedLossKw | number: '1.2-2' }} kW
+                        }
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Unexplained proportion</dt>
+                    <dd>
+                        @if (result.unexplainedLossPercentage === null) {
+                        Unavailable
+                        } @else {
+                        {{
+                        result.unexplainedLossPercentage
+                        | number: '1.2-2'
+                        }}%
+                        }
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="panel recommendations-panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">NEXT STEPS</span>
+                    <h2>Suggested checks</h2>
+                </div>
+            </div>
+
+            <ol class="recommendations">
+                @for (
+                recommendation of result.recommendations;
+                track recommendation
+                ) {
+                <li>{{ recommendation }}</li>
+                }
+            </ol>
+
+            <a class="button" routerLink="/network">
+                Inspect network →
+            </a>
+        </section>
+    </div>
+</div>
+} @else {
+<section class="panel analysis-empty">
+    <span class="empty-symbol" aria-hidden="true">✦</span>
+
+    <span class="eyebrow">READY TO ANALYSE</span>
+    <h2>Turn the current readings into a clear explanation.</h2>
+
+    <p>
+        Select a scenario, run or step the simulation, then generate
+        an analysis of its power balance and meter conditions.
+    </p>
+
+    <div class="analysis-capabilities">
+        <span>Network balance</span>
+        <span>Meter differences</span>
+        <span>Telemetry gaps</span>
+        <span>Suggested checks</span>
+    </div>
+
+    <button class="button primary" type="button" (click)="generateAnalysis()">
+        Analyse current snapshot
+    </button>
+</section>
+}

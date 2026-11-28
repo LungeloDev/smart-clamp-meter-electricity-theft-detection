@@ -1,0 +1,140 @@
+<header class="page-header">
+    <div>
+        <span class="eyebrow">METER MANAGEMENT</span>
+        <h1>Connected meters</h1>
+
+        <p class="page-description">
+            Inspect household readings, communication status and reporting
+            differences across the simulation.
+        </p>
+    </div>
+
+    <a class="button" routerLink="/network">
+        View network ↗
+    </a>
+</header>
+
+<div class="metrics-grid">
+    <app-metric-card label="Registered meters" [value]="simulation.readings().length" digitsInfo="1.0-0"
+        description="Household meters connected to CP-001." />
+
+    <app-metric-card label="Reporting meters" [value]="simulation.totals().onlineMeterCount" digitsInfo="1.0-0"
+        tone="success" description="Includes meters reporting anomalous values." />
+
+    <app-metric-card label="Reporting anomalies" [value]="warningCount()" digitsInfo="1.0-0" tone="warning"
+        description="Meters with a simulated reporting difference." />
+
+    <app-metric-card label="Offline meters" [value]="simulation.totals().offlineMeterCount" digitsInfo="1.0-0" [tone]="
+      simulation.totals().offlineMeterCount > 0
+        ? 'warning'
+        : 'neutral'
+    " description="Meters without current telemetry." />
+</div>
+
+<section class="panel table-panel">
+    <div class="meter-toolbar">
+        <label class="search-field">
+            <span>Search meters</span>
+
+            <input type="search" placeholder="Meter number or household" [value]="search()"
+                (input)="updateSearch($event)" />
+        </label>
+
+        <label class="filter-field">
+            <span>Status</span>
+
+            <select [value]="statusFilter()" (change)="updateStatus($event)">
+                <option value="all">All statuses</option>
+                <option value="online">Online</option>
+                <option value="warning">Warning</option>
+                <option value="offline">Offline</option>
+            </select>
+        </label>
+
+        <span class="result-count">
+            {{ filteredMeters().length }}
+            of {{ simulation.readings().length }} meters
+        </span>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Meter number</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="numeric">Simulated actual</th>
+                    <th scope="col" class="numeric">Reported</th>
+                    <th scope="col" class="numeric">Difference</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @for (meter of filteredMeters(); track meter.meterNumber) {
+                <tr>
+                    <td>
+                        <a class="meter-link" [routerLink]="['/meters', meter.meterNumber]">
+                            {{ meter.meterNumber }}
+                        </a>
+                    </td>
+
+                    <td>{{ meter.location }}</td>
+
+                    <td>
+                        <span class="status-badge" [attr.data-status]="meter.status">
+                            {{ meter.status }}
+                        </span>
+                    </td>
+
+                    <td class="numeric">
+                        {{ meter.actualPowerKw | number: '1.2-2' }} kW
+                    </td>
+
+                    <td class="numeric">
+                        @if (meter.reportedPowerKw === null) {
+                        <span class="muted">Unavailable</span>
+                        } @else {
+                        {{ meter.reportedPowerKw | number: '1.2-2' }} kW
+                        }
+                    </td>
+
+                    <td class="numeric" [class.danger-text]="(meter.differenceKw ?? 0) > 0.1">
+                        @if (meter.differenceKw === null) {
+                        —
+                        } @else {
+                        {{ meter.differenceKw | number: '1.2-2' }} kW
+                        }
+                    </td>
+
+                    <td>
+                        <a class="text-link" [routerLink]="['/meters', meter.meterNumber]">
+                            Inspect ↗
+                        </a>
+                    </td>
+                </tr>
+                } @empty {
+                <tr>
+                    <td colspan="7">
+                        <div class="empty-state">
+                            <h3>No matching meters</h3>
+                            <p>Try a different meter number, location or status.</p>
+
+                            <button class="button" type="button" (click)="clearFilters()">
+                                Clear filters
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="note neutral">
+    “Simulated actual” is the load generated by the simulator.
+    “Reported” is the reading received from the meter. Offline
+    readings remain unavailable rather than being replaced with zero.
+</div>

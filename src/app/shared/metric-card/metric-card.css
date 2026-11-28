@@ -1,0 +1,115 @@
+:host {
+    display: block;
+    height: 100%;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+.metric-card {
+    --accent: #475569;
+    --tint: #f1f5f9;
+
+    height: 100%;
+    padding: 22px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #ffffff;
+}
+
+.metric-card[data-tone='success'] {
+    --accent: #047857;
+    --tint: #ecfdf5;
+}
+
+.metric-card[data-tone='warning'] {
+    --accent: #b45309;
+    --tint: #fffbeb;
+}
+
+.metric-card[data-tone='danger'] {
+    --accent: #dc2626;
+    --tint: #fef2f2;
+}
+
+.metric-card[data-tone='info'] {
+    --accent: #2563eb;
+    --tint: #eff6ff;
+}
+
+.card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.label {
+    padding-top: 5px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--tint);
+    color: var(--accent);
+}
+
+.icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.metric-value {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 14px;
+}
+
+.metric-value strong {
+    color: #0f172a;
+    font-size: clamp(26px, 3vw, 34px);
+    font-weight: 750;
+    letter-spacing: -1.2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.unit {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.badge {
+    display: inline-flex;
+    margin-top: 12px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: var(--tint);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+p {
+    margin: 12px 0 0;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.7;
+}

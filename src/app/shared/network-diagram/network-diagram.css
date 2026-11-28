@@ -1,0 +1,269 @@
+:host {
+    display: block;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+.network-card {
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    background: #ffffff;
+}
+
+.panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 24px 24px 12px;
+}
+
+.eyebrow {
+    color: #047857;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+h2 {
+    margin: 7px 0;
+    color: #0f172a;
+    font-size: 19px;
+    letter-spacing: -0.5px;
+}
+
+.panel-header p {
+    margin: 0;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.simulation-badge {
+    padding: 7px 10px;
+    border: 1px solid #d1fae5;
+    border-radius: 8px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 12px 24px;
+}
+
+.legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.legend i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.online {
+    background: #10b981;
+}
+
+.warning {
+    background: #f59e0b;
+}
+
+.offline {
+    background: #94a3b8;
+}
+
+.diagram-scroll {
+    overflow-x: auto;
+    background-color: #fbfdfc;
+    background-image: radial-gradient(#dce8e2 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.diagram {
+    display: block;
+    width: 100%;
+    min-width: 620px;
+}
+
+.connections path {
+    fill: none;
+    stroke: #a7d9c4;
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+.connections path[data-status='warning'] {
+    stroke: #f59e0b;
+}
+
+.connections path[data-status='offline'] {
+    stroke: #94a3b8;
+    stroke-dasharray: 7 7;
+}
+
+.connections path.flowing:not([data-status='offline']) {
+    stroke-dasharray: 9 7;
+    animation: flow 1.5s linear infinite;
+}
+
+.node {
+    --accent: #047857;
+    --surface: #ecfdf5;
+}
+
+.node[data-status='warning'] {
+    --accent: #b45309;
+    --surface: #fffbeb;
+}
+
+.node[data-status='offline'] {
+    --accent: #64748b;
+    --surface: #f1f5f9;
+}
+
+.node.interactive {
+    cursor: pointer;
+}
+
+.node-halo {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 2;
+}
+
+.node-circle {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 1.6;
+}
+
+.node-icon {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.node-status {
+    fill: var(--accent);
+    stroke: #ffffff;
+    stroke-width: 3;
+}
+
+.label-background {
+    fill: #ffffff;
+    stroke: #e2e8f0;
+}
+
+.node-label {
+    fill: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.node-reading {
+    fill: #0f172a;
+    font-size: 15px;
+    font-weight: 750;
+}
+
+.node.selected .node-halo,
+.node.interactive:focus-visible .node-halo {
+    fill: #d1fae555;
+    stroke: #10b981;
+}
+
+.node.interactive:focus {
+    outline: none;
+}
+
+.meter-details {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 18px 24px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.meter-details>div {
+    display: grid;
+    gap: 5px;
+}
+
+.detail-label {
+    color: #64748b;
+    font-size: 10px;
+}
+
+.meter-details strong {
+    color: #0f172a;
+    font-size: 13px;
+}
+
+.meter-details div>span:last-child:not(.detail-label) {
+    color: #64748b;
+    font-size: 11px;
+}
+
+.meter-details a {
+    margin-left: auto;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.meter-details a:focus-visible {
+    outline: 3px solid #6ee7b7;
+    outline-offset: 4px;
+}
+
+.selection-hint {
+    margin: 0;
+    padding: 18px 24px;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 12px;
+}
+
+@keyframes flow {
+    to {
+        stroke-dashoffset: -32;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .connections path.flowing {
+        animation: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .panel-header {
+        padding: 20px 16px 12px;
+    }
+
+    .legend {
+        padding-inline: 16px;
+    }
+
+    .meter-details,
+    .selection-hint {
+        padding-inline: 16px;
+    }
+}

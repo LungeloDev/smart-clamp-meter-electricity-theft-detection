@@ -1,0 +1,95 @@
+<header class="page-header">
+    <div>
+        <span class="eyebrow">NETWORK CONDITIONS</span>
+        <h1>Alerts</h1>
+
+        <p class="page-description">
+            Review reporting anomalies and telemetry interruptions in
+            the current simulation.
+        </p>
+    </div>
+
+    <a class="button" routerLink="/analysis">
+        Analyse conditions ↗
+    </a>
+</header>
+
+<div class="metrics-grid">
+    <app-metric-card label="Unacknowledged alerts" [value]="simulation.activeAlerts().length" digitsInfo="1.0-0"
+        tone="info" description="Conditions awaiting your acknowledgement." />
+
+    <app-metric-card label="Critical" [value]="criticalCount()" digitsInfo="1.0-0" tone="danger"
+        description="Unacknowledged reporting or unmetered-load conditions." />
+
+    <app-metric-card label="Warnings" [value]="warningCount()" digitsInfo="1.0-0" tone="warning"
+        description="Unacknowledged communication interruptions." />
+
+    <app-metric-card label="Acknowledged" [value]="acknowledgedCount()" digitsInfo="1.0-0"
+        description="Conditions reviewed within the current scenario." />
+</div>
+
+<div class="filter-bar">
+    <div class="filter-buttons" role="group" aria-label="Filter alerts">
+        <button type="button" [class.selected]="filter() === 'active'" [attr.aria-pressed]="filter() === 'active'"
+            (click)="filter.set('active')">
+            Unacknowledged
+            <span>{{ simulation.activeAlerts().length }}</span>
+        </button>
+
+        <button type="button" [class.selected]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'"
+            (click)="filter.set('all')">
+            All current conditions
+            <span>{{ simulation.alerts().length }}</span>
+        </button>
+    </div>
+
+    <span class="scenario-label">
+        {{ simulation.currentScenario().name }}
+    </span>
+</div>
+
+<app-alert-list [title]="
+    filter() === 'active'
+      ? 'Unacknowledged alerts'
+      : 'All current conditions'
+  " [showAcknowledged]="filter() === 'all'" [showViewAll]="false" [allowAcknowledgement]="true" />
+
+<div class="note neutral">
+    <strong>Acknowledgement records that an alert has been reviewed.</strong>
+    It does not remove the underlying simulated condition.
+    Changing or resetting the scenario clears acknowledgements.
+</div>
+
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">INVESTIGATION</span>
+            <h2>Follow the evidence</h2>
+
+            <p class="panel-description">
+                Inspect the network balance first, then review individual
+                meters and their telemetry.
+            </p>
+        </div>
+    </div>
+
+    <div class="investigation-links">
+        <a routerLink="/network">
+            <strong>Network simulation</strong>
+            <span>Trace the transformer and checkpoint balance.</span>
+            <b aria-hidden="true">↗</b>
+        </a>
+
+        <a routerLink="/meters">
+            <strong>Meter readings</strong>
+            <span>Compare reported readings and communication status.</span>
+            <b aria-hidden="true">↗</b>
+        </a>
+
+        <a routerLink="/analysis">
+            <strong>Scenario analysis</strong>
+            <span>Generate a snapshot of the current conditions.</span>
+            <b aria-hidden="true">↗</b>
+        </a>
+    </div>
+</section>

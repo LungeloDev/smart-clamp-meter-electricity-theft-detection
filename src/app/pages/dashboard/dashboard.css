@@ -1,0 +1,57 @@
+.scenario-symbol {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 30px;
+}
+
+.scenario-copy {
+    margin: 0 0 24px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.9;
+}
+
+.balance-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.balance-item {
+    padding: 18px;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.balance-item>span {
+    display: block;
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.balance-item strong {
+    display: block;
+    margin-top: 9px;
+    color: #0f172a;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+}
+
+.balance-item small {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+@media (max-width: 760px) {
+    .balance-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+}

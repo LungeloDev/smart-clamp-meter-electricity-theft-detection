@@ -1,0 +1,225 @@
+<header class="page-header">
+    <div>
+        <span class="eyebrow">INTERACTIVE SIMULATION</span>
+        <h1>Follow the electricity.</h1>
+
+        <p class="page-description">
+            Trace power from the transformer through the distribution
+            checkpoint to each household. Use the scenario selector above
+            to introduce different network conditions.
+        </p>
+    </div>
+
+    <a class="button" routerLink="/meters">
+        Inspect meters ↗
+    </a>
+</header>
+
+<div class="metrics-grid">
+    <app-metric-card label="Supply at transformer" [value]="simulation.transformerSupplyKw()" unit="kW" tone="success"
+        description="Power before expected technical losses." />
+
+    <app-metric-card label="Distribution checkpoint" [value]="simulation.checkpointPowerKw()" unit="kW" tone="info"
+        description="Power available downstream of technical losses." />
+
+    <app-metric-card label="Simulated unmetered load" [value]="simulation.totals().unmeteredPowerKw" unit="kW" [tone]="
+      simulation.totals().unmeteredPowerKw > 0
+        ? 'warning'
+        : 'neutral'
+    " description="Known only because this is a controlled simulation." />
+
+    <app-metric-card label="Unexplained proportion" [value]="simulation.unexplainedLossPercentage()" unit="%" [tone]="
+      (simulation.unexplainedLossPercentage() ?? 0) > 0
+        ? 'danger'
+        : 'neutral'
+    " description="Unexplained difference as a percentage of supply." />
+</div>
+
+<div class="two-column">
+    <app-network-diagram title="Transformer and household connections" />
+
+    <div class="stack">
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">SCENARIO BRIEF</span>
+                    <h2>{{ simulation.currentScenario().name }}</h2>
+                </div>
+            </div>
+
+            <p class="scenario-description">
+                {{ simulation.currentScenario().description }}
+            </p>
+
+            @switch (simulation.scenario()) {
+            @case ('normal') {
+            <div class="scenario-explanation">
+                <strong>Expected observation</strong>
+                <p>
+                    Household readings match their simulated actual
+                    consumption. The remaining supply difference is the
+                    expected 3% technical loss.
+                </p>
+            </div>
+            }
+
+            @case ('suspected-loss') {
+            <div class="scenario-explanation warning">
+                <strong>Expected observation</strong>
+                <p>
+                    EKM-100003 reports 45% of its actual simulated load.
+                    The remaining 55% creates an unexplained network
+                    difference after technical losses are removed.
+                </p>
+            </div>
+            }
+
+            @case ('unmetered-connection') {
+            <div class="scenario-explanation warning">
+                <strong>Expected observation</strong>
+                <p>
+                    Registered household meters report correctly, but an
+                    additional downstream load is absent from their total.
+                </p>
+            </div>
+            }
+
+            @case ('communication-failure') {
+            <div class="scenario-explanation">
+                <strong>Expected observation</strong>
+                <p>
+                    EKM-100004 stops reporting. Its load continues in the
+                    simulation, but the complete reported total and
+                    unexplained-loss calculation become unavailable.
+                </p>
+            </div>
+            }
+            }
+        </section>
+
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">CHECKPOINT CP-001</span>
+                    <h2>Distribution balance</h2>
+                </div>
+            </div>
+
+            <dl class="detail-list">
+                <div>
+                    <dt>Checkpoint power</dt>
+                    <dd>
+                        {{ simulation.checkpointPowerKw() | number: '1.2-2' }} kW
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Available reported readings</dt>
+                    <dd>
+                        {{
+                        simulation.totals().availableReportedPowerKw
+                        | number: '1.2-2'
+                        }} kW
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Telemetry</dt>
+                    <dd>
+                        {{
+                        simulation.telemetryComplete()
+                        ? 'Complete'
+                        : 'Incomplete'
+                        }}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Unexplained difference</dt>
+                    <dd>
+                        @if (simulation.unexplainedLossKw() === null) {
+                        Unavailable
+                        } @else {
+                        {{ simulation.unexplainedLossKw() | number: '1.2-2' }} kW
+                        }
+                    </dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+</div>
+
+<section class="panel table-panel">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">CONNECTED HOUSEHOLDS</span>
+            <h2>Live meter comparison</h2>
+            <p class="panel-description">
+                Actual consumption is simulator ground truth.
+            </p>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Meter</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="numeric">Simulated actual</th>
+                    <th scope="col" class="numeric">Reported</th>
+                    <th scope="col" class="numeric">Difference</th>
+                    <th scope="col">Details</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @for (meter of simulation.readings(); track meter.meterNumber) {
+                <tr>
+                    <td>{{ meter.meterNumber }}</td>
+                    <td>{{ meter.location }}</td>
+
+                    <td>
+                        <span class="status-badge" [attr.data-status]="meter.status">
+                            {{ meter.status }}
+                        </span>
+                    </td>
+
+                    <td class="numeric">
+                        {{ meter.actualPowerKw | number: '1.2-2' }} kW
+                    </td>
+
+                    <td class="numeric">
+                        @if (meter.reportedPowerKw === null) {
+                        <span class="muted">Unavailable</span>
+                        } @else {
+                        {{ meter.reportedPowerKw | number: '1.2-2' }} kW
+                        }
+                    </td>
+
+                    <td class="numeric" [class.danger-text]="(meter.differenceKw ?? 0) > 0.1">
+                        @if (meter.differenceKw === null) {
+                        —
+                        } @else {
+                        {{ meter.differenceKw | number: '1.2-2' }} kW
+                        }
+                    </td>
+
+                    <td>
+                        <a class="text-link" [routerLink]="['/meters', meter.meterNumber]">
+                            View →
+                        </a>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="note neutral">
+    A checkpoint difference identifies an imbalance within the
+    downstream network. In a real deployment, additional measurements
+    and investigation would be needed to locate and explain it.
+</div>

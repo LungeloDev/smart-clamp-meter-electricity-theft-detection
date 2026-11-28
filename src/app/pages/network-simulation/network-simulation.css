@@ -1,0 +1,30 @@
+.scenario-description {
+    margin: 0 0 20px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.9;
+}
+
+.scenario-explanation {
+    padding: 16px;
+    border: 1px solid #d1fae5;
+    border-radius: 12px;
+    background: #f0fdf7;
+}
+
+.scenario-explanation.warning {
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.scenario-explanation strong {
+    color: #334155;
+    font-size: 12px;
+}
+
+.scenario-explanation p {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.9;
+}

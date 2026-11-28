@@ -1,0 +1,47 @@
+.back-link {
+    display: inline-block;
+    margin-bottom: 22px;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    color: #047857;
+}
+
+.meter-alerts {
+    display: grid;
+    gap: 14px;
+}
+
+.meter-alert {
+    padding: 16px;
+    border: 1px solid #fee2e2;
+    border-radius: 12px;
+    background: #fffafa;
+}
+
+.meter-alert h3 {
+    margin: 12px 0 7px;
+    color: #0f172a;
+    font-size: 13px;
+}
+
+.meter-alert p {
+    margin: 0 0 16px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.9;
+}
+
+.acknowledged {
+    display: inline-block;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 700;
+}

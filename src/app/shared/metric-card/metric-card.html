@@ -1,0 +1,33 @@
+<article class="metric-card" [attr.data-tone]="tone()">
+    <div class="card-top">
+        <span class="label">{{ label() }}</span>
+
+        <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path [attr.d]="iconPath()" />
+            </svg>
+        </span>
+    </div>
+
+    <div class="metric-value">
+        @if (value() === null) {
+        <strong aria-label="Unavailable">—</strong>
+        } @else if (isNumber(value())) {
+        <strong>{{ $any(value()) | number: digitsInfo() }}</strong>
+        } @else {
+        <strong>{{ value() }}</strong>
+        }
+
+        @if (unit() && value() !== null) {
+        <span class="unit">{{ unit() }}</span>
+        }
+    </div>
+
+    @if (badge()) {
+    <span class="badge">{{ badge() }}</span>
+    }
+
+    @if (description()) {
+    <p>{{ description() }}</p>
+    }
+</article>

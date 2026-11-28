@@ -1,0 +1,114 @@
+<section class="alerts-card">
+    <header class="panel-header">
+        <div>
+            <span class="eyebrow">NETWORK MONITORING</span>
+
+            <div class="heading-row">
+                <h2>{{ title() }}</h2>
+                <span class="count">
+                    {{ simulation.activeAlerts().length }} active
+                </span>
+            </div>
+
+            <p>Calculated from the current simulation scenario.</p>
+        </div>
+
+        @if (
+        allowAcknowledgement() &&
+        simulation.activeAlerts().length > 0
+        ) {
+        <button type="button" class="acknowledge-all" (click)="simulation.acknowledgeAllAlerts()">
+            Acknowledge all
+        </button>
+        }
+    </header>
+
+    <div class="alert-items">
+        @for (alert of visibleAlerts(); track alert.id) {
+        <article class="alert" [attr.data-severity]="alert.severity" [class.acknowledged]="alert.acknowledged">
+            <span class="alert-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="m12 3 10 18H2L12 3ZM12 9v4M12 17h.01" />
+                </svg>
+            </span>
+
+            <div class="alert-content">
+                <div class="alert-title-row">
+                    <h3>{{ alert.title }}</h3>
+
+                    <span class="severity">
+                        {{ alert.severity }}
+                    </span>
+                </div>
+
+                <p>{{ alert.message }}</p>
+
+                <div class="alert-meta">
+                    @if (alert.meterNumber) {
+                    <a [routerLink]="['/meters', alert.meterNumber]">
+                        {{ alert.meterNumber }}
+                        <span aria-hidden="true">↗</span>
+                    </a>
+                    } @else {
+                    <span>Distribution checkpoint CP-001</span>
+                    }
+
+                    @if (alert.acknowledged) {
+                    <span class="acknowledged-label">Acknowledged</span>
+                    }
+                </div>
+            </div>
+
+            @if (allowAcknowledgement() && !alert.acknowledged) {
+            <button type="button" class="acknowledge-button" [attr.aria-label]="'Acknowledge ' + alert.title"
+                (click)="simulation.acknowledgeAlert(alert.id)">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m5 12 4 4L19 6" />
+                </svg>
+            </button>
+            }
+        </article>
+        } @empty {
+        <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="m8 12 3 3 5-6" />
+                    <path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7Z" />
+                </svg>
+            </span>
+
+            <h3>
+                {{
+                simulation.alerts().length > 0
+                ? 'All alerts acknowledged'
+                : 'No active anomalies'
+                }}
+            </h3>
+
+            <p>
+                {{
+                simulation.alerts().length > 0
+                ? 'Acknowledged conditions remain visible when that filter is enabled.'
+                : 'The current scenario has no calculated alerts.'
+                }}
+            </p>
+        </div>
+        }
+    </div>
+
+    @if (showViewAll() || hiddenCount() > 0) {
+    <footer class="panel-footer">
+        <span>
+            @if (hiddenCount() > 0) {
+            {{ hiddenCount() }} more alerts
+            } @else {
+            Monitor the current network conditions
+            }
+        </span>
+
+        <a routerLink="/alerts">
+            View all alerts <span aria-hidden="true">→</span>
+        </a>
+    </footer>
+    }
+</section>

@@ -1,0 +1,79 @@
+.meter-toolbar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 22px 24px;
+}
+
+.search-field,
+.filter-field {
+    display: grid;
+    gap: 7px;
+}
+
+.search-field {
+    flex: 1;
+    min-width: 200px;
+    max-width: 420px;
+}
+
+.search-field>span,
+.filter-field>span {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+input,
+select {
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid #dbe3eb;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font: inherit;
+    font-size: 12px;
+}
+
+input::placeholder {
+    color: #94a3b8;
+}
+
+select {
+    cursor: pointer;
+}
+
+.result-count {
+    margin-left: auto;
+    padding-bottom: 13px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.meter-link {
+    color: #0f172a;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.meter-link:hover {
+    color: #047857;
+}
+
+@media (max-width: 600px) {
+    .meter-toolbar {
+        padding: 18px;
+    }
+
+    .search-field {
+        max-width: none;
+    }
+
+    .result-count {
+        width: 100%;
+        margin-left: 0;
+        padding-bottom: 0;
+    }
+}

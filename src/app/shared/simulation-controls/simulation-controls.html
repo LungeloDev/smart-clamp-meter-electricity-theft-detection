@@ -1,0 +1,74 @@
+<section class="controls" aria-label="Simulation controls">
+    <div class="control-heading">
+        <span class="status-dot" [class.running]="simulation.isRunning()" aria-hidden="true"></span>
+
+        <div>
+            <strong>
+                {{ simulation.isRunning() ? 'Simulation running' : 'Simulation paused' }}
+            </strong>
+            <span>Explore electricity flow across the network.</span>
+        </div>
+    </div>
+
+    <div class="control-fields">
+        <label class="field scenario-field">
+            <span>Scenario</span>
+
+            <select [value]="simulation.scenario()" (change)="changeScenario($event)">
+                @for (scenario of simulation.scenarios; track scenario.id) {
+                <option [value]="scenario.id">
+                    {{ scenario.name }}
+                </option>
+                }
+            </select>
+        </label>
+
+        <label class="field speed-field">
+            <span>Speed</span>
+
+            <select [value]="simulation.speed()" (change)="changeSpeed($event)">
+                @for (speed of speeds; track speed) {
+                <option [value]="speed">{{ speed }}×</option>
+                }
+            </select>
+        </label>
+
+        <div class="clock">
+            <span>Elapsed time</span>
+            <strong>{{ simulation.simulationClock() }}</strong>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button type="button" class="button primary" [attr.aria-pressed]="simulation.isRunning()"
+            (click)="simulation.toggleSimulation()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                @if (simulation.isRunning()) {
+                <path d="M8 5v14M16 5v14" />
+                } @else {
+                <path d="m8 5 11 7-11 7Z" />
+                }
+            </svg>
+
+            {{ simulation.isRunning() ? 'Pause' : 'Start' }}
+        </button>
+
+        <button type="button" class="button secondary" [disabled]="simulation.isRunning()"
+            (click)="simulation.stepSimulation()" title="Advance one simulation step">
+            Step
+        </button>
+
+        <button type="button" class="button secondary" (click)="simulation.resetSimulation()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+            </svg>
+
+            Reset
+        </button>
+    </div>
+
+    <p class="scenario-description">
+        {{ simulation.currentScenario().description }}
+        <span>Changing the scenario resets the simulation clock.</span>
+    </p>
+</section>

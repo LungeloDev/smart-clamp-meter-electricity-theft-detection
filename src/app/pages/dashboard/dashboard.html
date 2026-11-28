@@ -1,0 +1,159 @@
+<header class="page-header">
+    <div>
+        <span class="eyebrow">NETWORK OVERVIEW</span>
+        <h1>Dashboard</h1>
+
+        <p class="page-description">
+            Understand electricity supply, reported consumption and
+            potential reporting gaps across your simulated network.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <span class="status-badge" [attr.data-status]="health().status">
+            {{ health().label }}
+        </span>
+
+        <a class="button" routerLink="/network">
+            Explore network ↗
+        </a>
+    </div>
+</header>
+
+<div class="metrics-grid">
+    <app-metric-card label="Transformer supply" [value]="simulation.transformerSupplyKw()" unit="kW" tone="success"
+        description="Total simulated power entering the network." iconPath="m13 2-8 12h6l-1 8 9-13h-6l1-7Z" />
+
+    <app-metric-card label="Reported consumption" [value]="simulation.reportedConsumptionKw()" unit="kW" tone="info"
+        [description]="
+      simulation.telemetryComplete()
+        ? 'Combined readings from all registered meters.'
+        : 'Unavailable while a meter is not reporting.'
+    " />
+
+    <app-metric-card label="Expected technical loss" [value]="simulation.technicalLossKw()" unit="kW"
+        description="Modelled at 3% of transformer supply." badge="3% technical-loss model" />
+
+    <app-metric-card label="Unexplained loss" [value]="simulation.unexplainedLossKw()" unit="kW" [tone]="
+      !simulation.telemetryComplete()
+        ? 'neutral'
+        : (simulation.unexplainedLossKw() ?? 0) > 0.1
+          ? 'danger'
+          : 'success'
+    " description="Supply less technical loss and complete reported consumption." />
+</div>
+
+@if (!simulation.telemetryComplete()) {
+<div class="note warning">
+    <strong>Network balance is temporarily unavailable.</strong>
+    A missing meter reading is treated as unavailable telemetry,
+    rather than zero consumption.
+</div>
+}
+
+<div class="two-column">
+    <app-network-diagram title="Distribution network" />
+
+    <div class="stack">
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">CURRENT SCENARIO</span>
+                    <h2>{{ simulation.currentScenario().name }}</h2>
+                </div>
+
+                <span class="scenario-symbol" aria-hidden="true">ϟ</span>
+            </div>
+
+            <p class="scenario-copy">
+                {{ simulation.currentScenario().description }}
+            </p>
+
+            <dl class="detail-list">
+                <div>
+                    <dt>Registered meters</dt>
+                    <dd>{{ simulation.readings().length }}</dd>
+                </div>
+
+                <div>
+                    <dt>Meters reporting</dt>
+                    <dd>{{ simulation.totals().onlineMeterCount }}</dd>
+                </div>
+
+                <div>
+                    <dt>Meters offline</dt>
+                    <dd>{{ simulation.totals().offlineMeterCount }}</dd>
+                </div>
+
+                <div>
+                    <dt>Unacknowledged alerts</dt>
+                    <dd>{{ simulation.activeAlerts().length }}</dd>
+                </div>
+
+                <div>
+                    <dt>Elapsed simulation time</dt>
+                    <dd>{{ simulation.simulationClock() }}</dd>
+                </div>
+            </dl>
+        </section>
+
+        <app-alert-list title="Current alerts" [limit]="3" [showAcknowledged]="false" [showViewAll]="true" />
+    </div>
+</div>
+
+<app-readings-chart />
+
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">POWER BALANCE</span>
+            <h2>Where the electricity goes</h2>
+        </div>
+
+        <a class="text-link" routerLink="/analysis">
+            Analyse this scenario →
+        </a>
+    </div>
+
+    <div class="balance-grid">
+        <div class="balance-item">
+            <span>Transformer supply</span>
+            <strong>
+                {{ simulation.transformerSupplyKw() | number: '1.2-2' }}
+                <small>kW</small>
+            </strong>
+        </div>
+
+        <div class="balance-item">
+            <span>Expected technical loss</span>
+            <strong>
+                {{ simulation.technicalLossKw() | number: '1.2-2' }}
+                <small>kW</small>
+            </strong>
+        </div>
+
+        <div class="balance-item">
+            <span>Reported consumption</span>
+            <strong>
+                @if (simulation.reportedConsumptionKw() === null) {
+                —
+                } @else {
+                {{ simulation.reportedConsumptionKw() | number: '1.2-2' }}
+                <small>kW</small>
+                }
+            </strong>
+        </div>
+
+        <div class="balance-item">
+            <span>Unexplained difference</span>
+            <strong>
+                @if (simulation.unexplainedLossKw() === null) {
+                —
+                } @else {
+                {{ simulation.unexplainedLossKw() | number: '1.2-2' }}
+                <small>kW</small>
+                }
+            </strong>
+        </div>
+    </div>
+</section>
