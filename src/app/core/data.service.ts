@@ -1,0 +1,41 @@
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { firestore, functions } from './firebase';
+import { AuthService, Member } from './auth.service';
+export interface Meter {id:string;householdId:string;location:string;checkpointId:string;transformerId:string;source:string;powerKw:number|null;at:number;lastSeenAt:number;}
+export interface Incident {id:string;title:string;type:string;status:string;severity:string;meterId:string|null;checkpointId:string|null;source:string;assignedTo:string|null;acknowledged:boolean;humanVerified:boolean;createdAt:number;updatedAt:number;evidenceIds:string[];metrics:Record<string,number|null>;description?:string;}
+@Injectable({providedIn:'root'})
+export class DataService {
+ private readonly auth=inject(AuthService);
+ readonly meters=signal<Meter[]>([]);
+ readonly incidents=signal<Incident[]>([]);
+ readonly users=signal<Member[]>([]);
+ readonly mail=signal<any[]>([]);
+ readonly runs=signal<any[]>([]);
+ readonly run=signal<any>(null);
+ readonly dataset=signal<any>(null);
+ readonly settings=signal<any>(null);
+ readonly error=signal('');
+ readonly loading=signal(true);
+ constructor(){
+  effect(onCleanup=>{
+   const member=this.auth.member();this.meters.set([]);this.incidents.set([]);this.users.set([]);this.mail.set([]);this.runs.set([]);this.run.set(null);this.dataset.set(null);this.settings.set(null);this.error.set('');this.loading.set(true);
+   if(!member)return;
+   const stops:(()=>void)[]=[];
+   const watch=(name:string,target:any,source:any=collection(firestore,name))=>{
+    stops.push(onSnapshot(source,(s:any)=>{target.set(s.docs.map((d:any)=>({id:d.id,...d.data()})));if(name==='meters')this.loading.set(false);},e=>{this.error.set(e.message);this.loading.set(false);}));
+   };
+   watch('meters',this.meters);
+   watch('incidents',this.incidents,member.role==='admin'?collection(firestore,'incidents'):query(collection(firestore,'incidents'),where('assignedTo','==',member.uid)));
+   if(member.role==='admin'){watch('users',this.users);watch('mail',this.mail);watch('analysisRuns',this.runs,query(collection(firestore,'analysisRuns'),orderBy('startedAt','desc'),limit(20)));}
+   for(const[id,target]of[['latestRun',this.run],['dataset',this.dataset],['monitoring',this.settings]] as const){
+    stops.push(onSnapshot(doc(firestore,'settings',id),s=>target.set(s.exists()?s.data():null),e=>this.error.set(e.message)));
+   }
+   onCleanup(()=>stops.forEach(stop=>stop()));
+  });
+ }
+ async call(action:string,data:Record<string,unknown>={}){return(await httpsCallable(functions,'api',{timeout:300000})({action,...data})).data as any;}
+ async history(id:string){const s=await getDoc(doc(firestore,'history',id));return s.data()?.['points']??[];}
+ watchEvents(id:string,next:(events:any[])=>void){return onSnapshot(collection(firestore,'incidents',id,'events'),s=>next(s.docs.map(d=>({id:d.id,...d.data()})).sort((a:any,b:any)=>b.at-a.at)),e=>this.error.set(e.message));}
+}

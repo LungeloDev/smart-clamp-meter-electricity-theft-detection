@@ -1,0 +1,9 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "history", "fieldPath": "points", "indexes": [] },
+    { "collectionGroup": "intervals", "fieldPath": "meters", "indexes": [] },
+    { "collectionGroup": "intervals", "fieldPath": "checkpoints", "indexes": [] },
+    { "collectionGroup": "analysisRuns", "fieldPath": "findings", "indexes": [] }
+  ]
+}

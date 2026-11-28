@@ -1,2 +1,4 @@
 /* You can add global styles to this file, and also import other style files */
 @import "tailwindcss";
+html,body{margin:0;min-width:320px;background:#f6f8fa;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #6ee7b7;outline-offset:3px}
+@media print{.sidebar,.topbar,.workspace-footer,.sidebar-backdrop,.skip-link,.no-print{display:none!important}.workspace{margin-left:0!important}.main-content{padding:0!important;max-width:none!important}body,app-shell{background:white!important}a{color:inherit;text-decoration:none}.table-wrap{overflow:visible!important}}

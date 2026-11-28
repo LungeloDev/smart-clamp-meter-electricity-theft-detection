@@ -1,155 +1,21 @@
 <div class="app-layout">
-    <a class="skip-link" href="#main-content">Skip to content</a>
-
-    @if (mobileMenuOpen()) {
-    <button type="button" class="sidebar-backdrop" aria-label="Close navigation" (click)="closeMenu()"></button>
-    }
-
-    <aside id="application-sidebar" class="sidebar" [class.mobile-open]="mobileMenuOpen()"
-        aria-label="Application navigation">
-        <div class="sidebar-top">
-            <a class="brand" routerLink="/dashboard" (click)="closeMenu()" aria-label="GridWatch dashboard">
-                <span class="brand-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                        <path d="m13 2-8 12h6l-1 8 9-13h-6l1-7Z" />
-                    </svg>
-                </span>
-
-                <span class="brand-name">
-                    <strong>GridWatch<span>.</span></strong>
-                    <small>ENERGY INTELLIGENCE</small>
-                </span>
-            </a>
-
-            <button type="button" class="close-menu icon-button" aria-label="Close navigation" (click)="closeMenu()">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="m6 6 12 12M18 6 6 18" />
-                </svg>
-            </button>
-        </div>
-
-        <span class="navigation-label">WORKSPACE</span>
-
-        <nav class="navigation" aria-label="Main navigation">
-            @for (item of navigation; track item.route) {
-            <a class="nav-link" [routerLink]="item.route" routerLinkActive="active" ariaCurrentWhenActive="page"
-                (click)="closeMenu()">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path [attr.d]="item.icon" />
-                </svg>
-
-                <span>{{ item.label }}</span>
-
-                @if (
-                item.route === '/alerts' &&
-                simulation.activeAlerts().length > 0
-                ) {
-                <span class="alert-badge">
-                    {{ simulation.activeAlerts().length }}
-                </span>
-                }
-            </a>
-            }
-        </nav>
-
-        <div class="network-summary">
-            <div class="summary-heading">
-                <span class="summary-dot"></span>
-                <strong>Demo network</strong>
-            </div>
-
-            <p>TRF-001 · Distribution zone</p>
-
-            <div class="summary-stats">
-                <span>
-                    <strong>{{ simulation.readings().length }}</strong>
-                    meters
-                </span>
-
-                <span>
-                    <strong>{{ simulation.totals().onlineMeterCount }}</strong>
-                    online
-                </span>
-            </div>
-        </div>
-
-        <div class="research-card">
-            <span class="research-label">RESEARCH PROTOTYPE</span>
-            <h3>Understand where energy goes.</h3>
-            <p>
-                Explore consumption, reporting differences and network
-                visibility through simulation.
-            </p>
-
-            <a routerLink="/network" (click)="closeMenu()">
-                Explore the network
-                <span aria-hidden="true">↗</span>
-            </a>
-        </div>
-
-        <footer class="sidebar-footer">
-            <span class="avatar" aria-hidden="true">GW</span>
-
-            <div>
-                <strong>GridWatch workspace</strong>
-                <span>Electricity monitoring demo</span>
-            </div>
-        </footer>
-    </aside>
-
-    <div class="workspace">
-        <header class="topbar">
-            <div class="topbar-left">
-                <button type="button" class="menu-toggle icon-button" aria-label="Toggle navigation"
-                    aria-controls="application-sidebar" [attr.aria-expanded]="mobileMenuOpen()" (click)="toggleMenu()">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
-
-                <div class="workspace-heading">
-                    <span>GRIDWATCH WORKSPACE</span>
-                    <strong>Network operations</strong>
-                </div>
-            </div>
-
-            <div class="topbar-right">
-                <span class="demo-badge">Simulation mode</span>
-
-                <a class="telemetry-status" routerLink="/meters" [class.incomplete]="!simulation.telemetryComplete()">
-                    <i aria-hidden="true"></i>
-                    <span>
-                        {{
-                        simulation.telemetryComplete()
-                        ? 'Telemetry complete'
-                        : 'Telemetry interrupted'
-                        }}
-                    </span>
-                </a>
-
-                <a class="notification-link" routerLink="/alerts" aria-label="View network alerts">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
-                    </svg>
-
-                    @if (simulation.activeAlerts().length > 0) {
-                    <span class="notification-dot"></span>
-                    }
-                </a>
-            </div>
-        </header>
-
-        <main id="main-content" class="main-content" tabindex="-1">
-            <app-simulation-controls />
-
-            <div class="page-content">
-                <router-outlet />
-            </div>
-        </main>
-
-        <footer class="workspace-footer">
-            <span>GridWatch · Energy visibility through simulation</span>
-            <span>All readings shown are simulated.</span>
-        </footer>
-    </div>
+ <a class="skip-link" href="#main-content">Skip to content</a>
+ @if(mobileMenuOpen()){<button type="button" class="sidebar-backdrop" aria-label="Close navigation" (click)="closeMenu()"></button>}
+ <aside id="application-sidebar" class="sidebar" [class.mobile-open]="mobileMenuOpen()" aria-label="Application navigation">
+  <div class="sidebar-top"><a class="brand" routerLink="/dashboard" (click)="closeMenu()"><span class="brand-mark" aria-hidden="true">ϟ</span><span class="brand-name"><strong>GridWatch<span>.</span></strong><small>ENERGY INTELLIGENCE</small></span></a><button class="close-menu icon-button" aria-label="Close navigation" (click)="closeMenu()">×</button></div>
+  <span class="navigation-label">OPERATIONS</span>
+  <nav class="navigation" aria-label="Main navigation">
+   @for(item of navigation;track item.route){<a class="nav-link" [routerLink]="item.route" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">{{item.label}}</a>}
+   @if(auth.isAdmin()){<a class="nav-link" routerLink="/admin" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">Administration</a>}
+  </nav>
+  <div class="network-summary"><div class="summary-heading"><span class="summary-dot"></span><strong>Municipal pilot workspace</strong></div><p>TRF-001 · 3 distribution checkpoints</p><div class="summary-stats"><span><strong>{{data.meters().length}}</strong>households</span><span><strong>{{auth.member()?.role}}</strong>your role</span></div></div>
+  <div class="research-card"><span class="research-label">EVIDENCE-LED OPERATIONS</span><h3>Visibility. Investigation. Accountability.</h3><p>Review measurements and record human findings before confirming a suspected incident.</p><a routerLink="/reports">Open incident reports ↗</a></div>
+  <footer class="sidebar-footer"><span class="avatar" aria-hidden="true">GW</span><div><strong>{{auth.member()?.displayName}}</strong><span>{{auth.member()?.email}}</span></div></footer>
+  <button type="button" class="mt-4 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600" (click)="logout()">Sign out</button>
+ </aside>
+ <div class="workspace">
+  <header class="topbar"><div class="topbar-left"><button class="menu-toggle icon-button" aria-label="Toggle navigation" aria-controls="application-sidebar" [attr.aria-expanded]="mobileMenuOpen()" (click)="toggleMenu()">☰</button><div class="workspace-heading"><span>GRIDWATCH WORKSPACE</span><strong>Municipal electricity intelligence</strong></div></div><div class="topbar-right"><span class="demo-badge">{{data.dataset()?.source==='sample'?'Sample dataset':'Measurement workspace'}}</span><a class="notification-link" routerLink="/alerts" aria-label="View alerts">!</a></div></header>
+  <main id="main-content" class="main-content" tabindex="-1"><router-outlet/></main>
+  <footer class="workspace-footer"><span>GridWatch · Municipal pilot</span><span>Access restricted to administrator-provisioned accounts.</span></footer>
+ </div>
 </div>

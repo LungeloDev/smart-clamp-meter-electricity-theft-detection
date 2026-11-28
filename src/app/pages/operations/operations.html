@@ -1,0 +1,107 @@
+<header class="page-header">
+ <div><span class="eyebrow">GRIDWATCH · MUNICIPAL OPERATIONS</span><h1>{{title()}}</h1><p class="page-description">Electricity visibility, evidence-led investigation and accountable follow-up.</p></div>
+ <div class="header-actions no-print">
+  @if(auth.isAdmin()){<button class="button primary" [disabled]="pending()" (click)="act('analyse')">{{pending()?'Working…':'Run analysis now'}}</button>}
+  @if(view()==='reports'){<button class="button" (click)="exportCsv()">Export CSV</button><button class="button" (click)="print()">Print report</button>}
+ </div>
+</header>
+@if(data.error()){<div class="note warning" role="alert">{{data.error()}}</div>}
+@if(error()){<div class="note warning" role="alert">{{error()}}</div>}
+@if(message()){<div class="note" role="status">{{message()}}</div>}
+@if(data.loading()){<div class="note neutral">Loading authorised workspace data…</div>}
+<div class="note neutral">
+ <strong>Data source: {{data.dataset()?.source??'not configured'}}.</strong>
+ @if(data.dataset();as dataset){ {{dataset.householdCount}} households · Readings through {{dataset.end | date:'dd MMM yyyy HH:mm':'+0200'}} SAST. }
+ @else {An administrator must initialise the sample dataset or connect a measurement source.}
+ @if(data.dataset()?.source==='sample'){ These generated measurements are for the municipal pilot; they are not field measurements.}
+</div>
+@if(view()==='dashboard'||view()==='network'){
+ <div class="metrics-grid">
+  <app-metric-card label="Latest analysed supply" [value]="totals().supply" unit="kW" tone="success" description="Sum of checkpoint branch supply."/>
+  <app-metric-card label="Reported consumption" [value]="totals().reported" unit="kW" tone="info" description="Unavailable if telemetry is incomplete."/>
+  <app-metric-card label="Expected technical loss" [value]="totals().technical" unit="kW" description="Illustrative model: 3% of supply."/>
+  <app-metric-card label="Unexplained difference" [value]="totals().loss" unit="kW" tone="warning" description="Latest analysed complete network balance."/>
+ </div>
+ <section class="panel">
+  <div class="panel-heading"><div><span class="eyebrow">TRF-001</span><h2>Distribution checkpoints</h2><p class="panel-description">Grouped branches keep the 150-household network readable. Values reflect the latest saved monitoring run.</p></div><a class="text-link" routerLink="/meters">Browse households →</a></div>
+  <div class="checkpoint-grid">
+   @for(cp of networks();track cp.id){
+    <article class="checkpoint"><span class="eyebrow">{{cp.householdCount}} HOUSEHOLDS</span><h3>{{cp.id}}</h3>
+     <dl class="detail-list"><div><dt>Supply</dt><dd>{{cp.supplyKw | number:'1.2-2'}} kW</dd></div><div><dt>Reported</dt><dd>{{cp.reportedKw===null?'Unavailable':(cp.reportedKw | number:'1.2-2')+' kW'}}</dd></div><div><dt>Difference</dt><dd>{{cp.lossKw===null?'Unavailable':(cp.lossKw | number:'1.2-2')+' kW'}}</dd></div><div><dt>Six-hour loss energy</dt><dd>{{cp.lossEnergyKwh===null?'Unavailable':(cp.lossEnergyKwh | number:'1.2-2')+' kWh'}}</dd></div><div><dt>Complete intervals</dt><dd>{{cp.completeIntervals}} / {{cp.expectedIntervals}}</dd></div></dl>
+     <a class="button" routerLink="/meters" [queryParams]="{checkpoint:cp.id}">Inspect households →</a>
+    </article>
+   }@empty{<p class="empty-state compact">{{data.run()?.fresh===false?'Fresh measurements are required before a new checkpoint balance can be calculated.':'Run monitoring after the dataset is initialised to populate checkpoint balances.'}}</p>}
+  </div>
+ </section>
+ <div class="metrics-grid">
+  <app-metric-card label="Households in inventory" [value]="data.meters().length" digitsInfo="1.0-0"/>
+  <app-metric-card [label]="auth.isAdmin()?'Open incidents':'Your open assignments'" [value]="openIncidents().length" digitsInfo="1.0-0"/>
+  <app-metric-card label="Critical conditions in scope" [value]="critical()" digitsInfo="1.0-0" tone="danger"/>
+  <app-metric-card label="Human-verified cases in scope" [value]="confirmed()" digitsInfo="1.0-0" description="Confirmation is an administrator decision."/>
+ </div>
+ <div class="note">Monitoring runs at 00:00, 06:00, 12:00 and 18:00 SAST. Missing readings are never treated as zero consumption. No fresh data means a data-quality finding, not a new assertion of theft.</div>
+}
+@if(view()==='meters'){
+ <section class="panel table-panel"><div class="toolbar"><label>Search<input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Meter, household or location"></label><label>Checkpoint<select [ngModel]="checkpoint()" (ngModelChange)="checkpoint.set($event)"><option value="">All checkpoints</option><option>CP-001</option><option>CP-002</option><option>CP-003</option></select></label><span>{{meters().length}} matching households</span></div>
+ <div class="table-wrap"><table><thead><tr><th>Household</th><th>Meter / location</th><th>Checkpoint</th><th>Reported kW</th><th>Last reading SAST</th><th></th></tr></thead><tbody>
+ @for(m of meters();track m.id){<tr><td>{{m.householdId}}</td><td><strong>{{m.id}}</strong><br>{{m.location}}</td><td>{{m.checkpointId}}</td><td>{{m.powerKw===null?'Unavailable':(m.powerKw | number:'1.2-2')}}</td><td>{{m.lastSeenAt | date:'dd MMM HH:mm':'+0200'}}</td><td><a class="text-link" [routerLink]="['/meters',m.id]">Inspect →</a></td></tr>}
+ @empty{<tr><td colspan="6">No matching households.</td></tr>}
+ </tbody></table></div></section>
+}
+@if(view()==='detail'){
+ @if(meter();as m){
+  <div class="header-actions"><a class="button" routerLink="/meters">← All households</a><span class="status-badge" [attr.data-status]="m.powerKw===null?'offline':'online'">{{m.powerKw===null?'Stored reading unavailable':'Stored reading available'}}</span></div>
+  <div class="metrics-grid"><app-metric-card [label]="m.id" [value]="m.powerKw" unit="kW" tone="info"/><app-metric-card label="Household" [value]="m.householdId"/><app-metric-card label="Checkpoint" [value]="m.checkpointId"/><app-metric-card label="Data source" [value]="m.source"/></div>
+  <section class="panel"><div class="panel-heading"><div><h2>{{m.location}} · Reported consumption</h2><p class="panel-description">Latest 12 hours in the stored dataset. Gaps represent unavailable readings. Chart vertical scale adjusts to the available readings.</p></div></div><svg class="history-chart" viewBox="0 0 800 160" role="img" aria-label="Reported household power over the latest twelve dataset hours"><path [attr.d]="chartPath()" fill="none" stroke="#059669" stroke-width="3"/></svg></section>
+  <section class="panel table-panel"><div class="panel-heading"><h2>Recent readings</h2></div><div class="table-wrap"><table><thead><tr><th>Timestamp SAST</th><th>Reported power</th><th>Source</th></tr></thead><tbody>@for(p of history().slice(-20).reverse();track p.at){<tr><td>{{p.at | date:'dd MMM yyyy HH:mm':'+0200'}}</td><td>{{p.powerKw===null?'Unavailable':(p.powerKw | number:'1.3-3')+' kW'}}</td><td>{{m.source}}</td></tr>}</tbody></table></div></section>
+ }@else if(!data.loading()){<div class="panel empty-state"><h2>Meter not found</h2><a class="button" routerLink="/meters">Back to households</a></div>}
+}
+@if(view()==='incidents'||view()==='alerts'||view()==='reports'){
+ <div class="toolbar no-print"><label>Search<input [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Incident, title or meter"></label><label>Status<select [ngModel]="status()" (ngModelChange)="status.set($event)"><option value="">All statuses</option>@for(s of statuses;track s){<option [value]="s">{{display(s)}}</option>}</select></label><label>Severity<select [ngModel]="severity()" (ngModelChange)="severity.set($event)"><option value="">All severities</option><option>critical</option><option>warning</option></select></label>
+ @if(auth.isAdmin()){<label>Technician<select [ngModel]="technician()" (ngModelChange)="technician.set($event)"><option value="">All technicians</option>@for(t of activeTechnicians();track t.uid){<option [value]="t.uid">{{t.displayName}}</option>}</select></label>}
+ <label>From SAST<input type="date" [ngModel]="dateFrom()" (ngModelChange)="dateFrom.set($event)"></label><label>To SAST<input type="date" [ngModel]="dateTo()" (ngModelChange)="dateTo.set($event)"></label></div>
+ <section class="panel table-panel"><div class="panel-heading"><div><h2>{{incidents().length}} incidents in scope</h2><p class="panel-description">Suspicions and measurement anomalies remain unconfirmed until an administrator records a human review.</p></div></div><div class="table-wrap"><table><thead><tr><th>Incident / source</th><th>Condition</th><th>Status</th><th>Severity</th><th>Human verified</th><th>Created SAST</th><th class="no-print"></th></tr></thead><tbody>
+ @for(i of incidents();track i.id){<tr><td><strong>{{i.title}}</strong><br><span class="muted">{{i.id}} · {{i.source}}</span></td><td>{{i.meterId??i.checkpointId??'Network'}}<br>{{display(i.type)}}</td><td>{{display(i.status)}}</td><td><span class="status-badge" [attr.data-status]="i.severity">{{i.severity}}</span></td><td>{{i.humanVerified?'Yes':'No'}}</td><td>{{i.createdAt | date:'dd MMM HH:mm':'+0200'}}</td><td class="no-print"><a class="text-link" routerLink="/incidents" [queryParams]="{id:i.id}">Open →</a></td></tr>}
+ @empty{<tr><td colspan="7">No incidents match the current filters or your assignment scope.</td></tr>}
+ </tbody></table></div></section>
+ @if(view()==='incidents'){
+  @if(selected();as i){
+   <section class="panel"><div class="panel-heading"><div><span class="eyebrow">INVESTIGATION {{i.id}}</span><h2>{{i.title}}</h2><p class="panel-description">{{display(i.status)}} · {{i.source}} · {{i.meterId??i.checkpointId??'Network'}}</p></div><button class="button no-print" (click)="print()">Print investigation</button></div>
+    @if(i.description){<p class="panel-description">{{i.description}}</p>}
+    <dl class="detail-list">@for(item of metrics(i.metrics);track item.label){<div><dt>{{item.label}}</dt><dd>{{item.value}}</dd></div>}</dl>
+    <p class="panel-description">Evidence: {{i.evidenceIds.join(', ')||'Awaiting supporting records'}}</p>
+    <div class="investigation-form no-print">
+     @if(auth.isAdmin()){<label>Assigned technician<select [ngModel]="i.assignedTo??''" (ngModelChange)="act('incident',{id:i.id,operation:'assign',assignedTo:$event})" [disabled]="pending()"><option value="" disabled>Select technician</option>@for(t of activeTechnicians();track t.uid){<option [value]="t.uid">{{t.displayName}}</option>}</select></label>}
+     <label>Investigation findings / reason<textarea rows="4" maxlength="3000" [(ngModel)]="note" placeholder="Record what was inspected, supporting evidence and the reason for any status change."></textarea></label>
+     <div class="header-actions"><button class="button primary" [disabled]="pending()||!note.trim()" (click)="incidentAction('note')">Add note</button>@if(!i.acknowledged){<button class="button" [disabled]="pending()" (click)="incidentAction('acknowledge')">Acknowledge alert</button>}
+     @for(s of transitions(i);track s){<button class="button" [disabled]="pending()||!note.trim()" (click)="incidentAction('status',s)">{{s==='confirmed'?'Confirm after human review':display(s)}}</button>}</div>
+    </div>
+    <h3 class="audit-heading">Investigation history</h3><div class="event-list">@for(e of events();track e.id){<article><strong>{{e.kind}} · {{e.at | date:'dd MMM yyyy HH:mm':'+0200'}} SAST</strong><p>{{e.text}}</p><small>Actor: {{e.actor}}</small></article>}@empty{<p>No history entries yet.</p>}</div>
+   </section>
+  }@else if(queryParams().get('id')){<div class="note warning">This incident does not exist or is outside your assignment scope.</div>}
+  @if(auth.isAdmin()){
+   <section class="panel no-print"><div class="panel-heading"><h2>Record a suspected incident</h2></div><form class="form-grid" (ngSubmit)="createIncident()"><label>Title<input name="incidentTitle" [(ngModel)]="manual.title" required maxlength="160"></label><label>Related meter<select name="incidentMeter" [(ngModel)]="manual.meterId"><option value="">Network / not yet identified</option>@for(m of data.meters();track m.id){<option [value]="m.id">{{m.id}} · {{m.householdId}}</option>}</select></label><label class="full-width">Description and initial evidence<textarea name="incidentDescription" [(ngModel)]="manual.description" required maxlength="3000" rows="3"></textarea></label><button class="button primary" [disabled]="pending()" type="submit">Create suspected incident</button></form></section>
+  }
+ }
+}
+@if(view()==='analysis'){
+ <div class="note">OpenAI receives calculated measurement summaries covering the household inventory, threshold candidates and relevant incident context. Findings must reference supplied evidence. Numerical measurements and incident status remain controlled by the backend.</div>
+ @if(data.run();as run){
+  <section class="panel"><div class="panel-heading"><div><span class="eyebrow">SAVED ANALYSIS</span><h2>{{run.coverage}} / {{run.inventoryHouseholds}} households supplied</h2><p class="panel-description">{{run.completedAt | date:'dd MMM yyyy HH:mm':'+0200'}} SAST · Source: {{run.source}} · AI: {{run.aiStatus}}</p></div><span class="status-badge" [attr.data-status]="run.fresh?'healthy':'warning'">{{run.fresh?'Recent data':'Stale / missing data'}}</span></div>
+   @if(run.aiError){<div class="note warning">{{run.aiError}}</div>}
+   <div class="finding-list">@for(f of run.findings;track f.candidateId){<article><h3>{{display(f.candidateId)}}</h3><p>{{display(f.assessment)}} · Priority: {{f.priority}}</p><p>Suggested checks: {{f.actions.join(', ')}}</p><small>Evidence: {{f.evidenceIds.join(', ')}}</small></article>}@empty{<p class="panel-description">No validated AI findings are available for this run. Threshold-based incidents remain available independently.</p>}</div>
+  </section>
+ }@else{<div class="panel empty-state"><h2>No saved analysis</h2><p>An administrator can run monitoring once measurements are available.</p></div>}
+ @if(auth.isAdmin()){
+  <section class="panel table-panel"><div class="panel-heading"><h2>Monitoring run history</h2></div><div class="table-wrap"><table><thead><tr><th>Started SAST</th><th>Status</th><th>AI status</th><th>Coverage</th><th>Source</th></tr></thead><tbody>@for(r of data.runs();track r.id){<tr><td>{{r.startedAt | date:'dd MMM HH:mm':'+0200'}}</td><td>{{r.status}}</td><td>{{r.aiStatus??'—'}}</td><td>{{r.coverage??0}} / {{r.inventoryHouseholds??0}}</td><td>{{r.source??'—'}}</td></tr>}</tbody></table></div></section>
+ }
+}
+@if(view()==='admin'&&auth.isAdmin()){
+ <div class="two-column">
+  <section class="panel"><div class="panel-heading"><h2>Invite a colleague</h2></div><form class="form-grid" (ngSubmit)="sendInvite()"><label>Name<input name="displayName" [(ngModel)]="invite.displayName" required maxlength="100"></label><label>Email<input name="inviteEmail" [(ngModel)]="invite.email" type="email" required></label><label>Role<select name="inviteRole" [(ngModel)]="invite.role"><option value="technician">Technician</option><option value="admin">Administrator</option></select></label><button class="button primary" type="submit" [disabled]="pending()">Provision and invite</button></form><p class="panel-description">Invitations use Firebase password-setup links. Existing accounts can receive another setup link from the users list.</p></section>
+  <section class="panel"><div class="panel-heading"><h2>Monitoring thresholds</h2></div><form class="form-grid" (ngSubmit)="act('settings',config)"><label>Discrepancy %<input name="lossPercent" type="number" min="0.1" max="80" step="0.1" [(ngModel)]="config.lossPercent" required></label><label>Minimum difference kW<input name="minLossKw" type="number" min="0.01" max="1000" step="0.01" [(ngModel)]="config.minLossKw" required></label><label>Spike / baseline ratio<input name="spikeRatio" type="number" min="1.1" max="20" step="0.1" [(ngModel)]="config.spikeRatio" required></label><label>Sustained 15-minute intervals<input name="sustainedIntervals" type="number" min="2" max="24" step="1" [(ngModel)]="config.sustainedIntervals" required></label><label>Stale after minutes<input name="staleMinutes" type="number" min="15" max="1440" [(ngModel)]="config.staleMinutes" required></label><label>Default technician<select name="defaultTechnician" [(ngModel)]="config.defaultTechnician"><option value="">Assign manually</option>@for(t of activeTechnicians();track t.uid){<option [value]="t.uid">{{t.displayName}}</option>}</select></label><button class="button primary" type="submit" [disabled]="pending()">Save thresholds</button></form></section>
+ </div>
+ <section class="panel table-panel"><div class="panel-heading"><h2>Platform users</h2></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Invitation</th><th>Access</th><th>Actions</th></tr></thead><tbody>@for(u of data.users();track u.uid){<tr><td>{{u.displayName}}</td><td>{{u.email}}</td><td>{{u.role}}</td><td>{{u.acceptedAt?'Accepted':'Awaiting first login'}}</td><td>{{u.enabled?'Enabled':'Disabled'}}</td><td><div class="header-actions"><button class="button" [disabled]="pending()||!u.enabled" (click)="act('resendInvite',{uid:u.uid},'Password-setup email queued.')">Resend setup</button>@if(u.uid!==auth.member()?.uid){<button class="button" [disabled]="pending()" (click)="act('setEnabled',{uid:u.uid,enabled:!u.enabled})">{{u.enabled?'Deactivate':'Activate'}}</button>}</div></td></tr>}</tbody></table></div></section>
+ <section class="panel"><div class="panel-heading"><div><h2>Sample dataset</h2><p class="panel-description">150 households · 48 hours · 15-minute intervals. Repeating this action preserves the original dataset timestamps and IDs. It does not create fresh telemetry.</p></div><button class="button" [disabled]="pending()" (click)="act('seed',{},'150-household sample dataset initialised.')">Initialise sample dataset</button></div></section>
+ <section class="panel table-panel"><div class="panel-heading"><div><h2>Email delivery queue</h2><p class="panel-description">Accepted means Gmail’s SMTP server accepted the message; it does not confirm inbox delivery. Unknown acceptance requires manual review.</p></div></div><div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Subject</th><th>Status</th><th>Attempts</th><th>Action</th></tr></thead><tbody>@for(m of data.mail();track m.id){<tr><td>{{m.to}}</td><td>{{m.subject}}<br><small>{{m.error??''}}</small>@if(m.status==='emulator_only'){<details><summary>Preview local email</summary><pre class="max-w-md whitespace-pre-wrap text-xs">{{m.text}}</pre></details>}</td><td>{{m.status}}</td><td>{{m.attempts}}</td><td>@if(m.status==='failed'){<button class="button" [disabled]="pending()" (click)="act('retryMail',{id:m.id},'Retry queued; background worker will process it.')">Retry</button>}</td></tr>}</tbody></table></div></section>
+}

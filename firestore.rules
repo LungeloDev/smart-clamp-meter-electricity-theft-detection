@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function member() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.enabled == true
+        && request.auth.token.auth_time >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('validAfter', 0);
+    }
+    function admin() {
+      return member()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    function assigned(incident) {
+      return member() && (admin() || incident.assignedTo == request.auth.uid);
+    }
+    match /users/{uid} {
+      allow read: if admin() || (member() && request.auth.uid == uid);
+      allow write: if false;
+    }
+    match /meters/{id} { allow read: if member(); allow write: if false; }
+    match /history/{id} { allow read: if member(); allow write: if false; }
+    match /networks/{id} { allow read: if member(); allow write: if false; }
+    match /settings/{id} { allow read: if member(); allow write: if false; }
+    match /intervals/{id} { allow read: if admin(); allow write: if false; }
+    match /incidents/{id} {
+      allow read: if assigned(resource.data);
+      allow write: if false;
+      match /events/{eventId} {
+        allow read: if assigned(get(/databases/$(database)/documents/incidents/$(id)).data);
+        allow write: if false;
+      }
+    }
+    match /analysisRuns/{id} { allow read: if admin(); allow write: if false; }
+    match /mail/{id} { allow read: if admin(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

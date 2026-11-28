@@ -1,64 +1,19 @@
 import { Routes } from '@angular/router';
-
-export const routes: Routes = [
-    {
-        path: '',
-        pathMatch: 'full',
-        title: 'GridWatch | Energy Intelligence',
-        loadComponent: () =>
-            import('./landing/landing').then((m) => m.Landing),
-    },
-    {
-        path: '',
-        loadComponent: () =>
-            import('./shared/app-shell/app-shell').then((m) => m.AppShell),
-        children: [
-            {
-                path: 'dashboard',
-                title: 'Dashboard | GridWatch',
-                loadComponent: () =>
-                    import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
-            },
-            {
-                path: 'network',
-                title: 'Network Simulation | GridWatch',
-                loadComponent: () =>
-                    import('./pages/network-simulation/network-simulation').then(
-                        (m) => m.NetworkSimulation,
-                    ),
-            },
-            {
-                path: 'meters/:meterNumber',
-                title: 'Meter Details | GridWatch',
-                loadComponent: () =>
-                    import('./pages/meter-details/meter-details').then(
-                        (m) => m.MeterDetails,
-                    ),
-            },
-            {
-                path: 'meters',
-                title: 'Meters | GridWatch',
-                loadComponent: () =>
-                    import('./pages/meters/meters').then((m) => m.Meters),
-            },
-            {
-                path: 'alerts',
-                title: 'Alerts | GridWatch',
-                loadComponent: () =>
-                    import('./pages/alerts/alerts').then((m) => m.Alerts),
-            },
-            {
-                path: 'analysis',
-                title: 'AI Analysis | GridWatch',
-                loadComponent: () =>
-                    import('./pages/ai-analysis/ai-analysis').then(
-                        (m) => m.AiAnalysis,
-                    ),
-            },
-        ],
-    },
-    {
-        path: '**',
-        redirectTo: '',
-    },
+import { authGuard, adminGuard } from './core/guards';
+const operations=()=>import('./pages/operations/operations').then(m=>m.Operations);
+export const routes:Routes=[
+ {path:'',pathMatch:'full',loadComponent:()=>import('./landing/landing').then(m=>m.Landing),title:'GridWatch | Municipal electricity intelligence'},
+ {path:'login',loadComponent:()=>import('./pages/auth/auth').then(m=>m.Auth),title:'Sign in | GridWatch'},
+ {path:'',canActivate:[authGuard],canActivateChild:[authGuard],loadComponent:()=>import('./shared/app-shell/app-shell').then(m=>m.AppShell),children:[
+  {path:'dashboard',loadComponent:operations,data:{view:'dashboard'},title:'Dashboard | GridWatch'},
+  {path:'network',loadComponent:operations,data:{view:'network'},title:'Network | GridWatch'},
+  {path:'meters/:meterNumber',loadComponent:operations,data:{view:'detail'},title:'Meter details | GridWatch'},
+  {path:'meters',loadComponent:operations,data:{view:'meters'},title:'Households | GridWatch'},
+  {path:'alerts',loadComponent:operations,data:{view:'alerts'},title:'Alerts | GridWatch'},
+  {path:'incidents',loadComponent:operations,data:{view:'incidents'},title:'Investigations | GridWatch'},
+  {path:'analysis',loadComponent:operations,data:{view:'analysis'},title:'AI analysis | GridWatch'},
+  {path:'reports',loadComponent:operations,data:{view:'reports'},title:'Reports | GridWatch'},
+  {path:'admin',canActivate:[adminGuard],loadComponent:operations,data:{view:'admin'},title:'Administration | GridWatch'}
+ ]},
+ {path:'**',redirectTo:''}
 ];
