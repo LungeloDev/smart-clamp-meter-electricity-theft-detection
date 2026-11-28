@@ -23,19 +23,19 @@
     </div>
 </header>
 
-<div class="analysis-mode">
+<!-- <div class="analysis-mode">
     <span class="mode-symbol" aria-hidden="true">✦</span>
 
     <div>
         <strong>Local simulation insights</strong>
         <p>
             This testing version uses deterministic rules.
-            No external AI model is connected.
+            The chat below separately connects to the AI backend.
         </p>
     </div>
 
-    <span class="mode-badge">Demo engine</span>
-</div>
+    <span class="mode-badge">Rule-based summary</span>
+</div> -->
 
 @if (report(); as result) {
 @if (reportIsOlder()) {
@@ -45,7 +45,7 @@
 </div>
 }
 
-<section class="analysis-hero" [attr.data-status]="result.status">
+<!-- <section class="analysis-hero" [attr.data-status]="result.status">
     <div class="report-meta">
         <span class="status-badge" [attr.data-status]="result.status">
             {{
@@ -65,7 +65,7 @@
 
     <h2>{{ result.headline }}</h2>
     <p>{{ result.summary }}</p>
-</section>
+</section> -->
 
 <div class="two-column">
     <section class="panel">
@@ -138,10 +138,7 @@
                         @if (result.unexplainedLossPercentage === null) {
                         Unavailable
                         } @else {
-                        {{
-                        result.unexplainedLossPercentage
-                        | number: '1.2-2'
-                        }}%
+                        {{ result.unexplainedLossPercentage | number: '1.2-2' }}%
                         }
                     </dd>
                 </div>
@@ -157,10 +154,7 @@
             </div>
 
             <ol class="recommendations">
-                @for (
-                recommendation of result.recommendations;
-                track recommendation
-                ) {
+                @for (recommendation of result.recommendations; track recommendation) {
                 <li>{{ recommendation }}</li>
                 }
             </ol>
@@ -195,3 +189,96 @@
     </button>
 </section>
 }
+
+<section class="panel data-chat" aria-labelledby="chat-title">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">GRIDWATCH ASSISTANT</span>
+            <h2 id="chat-title">Chat about your application data</h2>
+        </div>
+
+        <button class="button" type="button" (click)="clearChat()" [disabled]="chatPending() || !chatMessages().length">
+            New conversation
+        </button>
+    </div>
+
+    <p class="chat-hint">
+        Chat uses authorised records saved in GridWatch, including household
+        readings, thresholds and
+        {{ auth.isAdmin() ? 'all incidents' : 'your assigned incidents' }}.
+        Replies include links to supporting records.
+    </p>
+
+    <div class="chat-log" role="log" aria-label="AI conversation" aria-live="polite" aria-relevant="additions"
+        [attr.aria-busy]="chatPending()">
+
+        @if (!chatMessages().length) {
+        <p class="chat-hint">
+            Ask a question below or choose a suggested question to get started.
+        </p>
+        }
+
+        @for (message of chatMessages(); track message.id) {
+        <article class="chat-message" [class.user]="message.role === 'user'">
+
+            <p class="chat-speaker">
+                {{ message.role === 'user' ? 'You' : 'GridWatch assistant' }}
+            </p>
+
+            <div class="chat-text">{{ message.text }}</div>
+
+            @if (message.reply; as reply) {
+            <div class="chat-sources" aria-label="Supporting records">
+                @for (source of reply.sources; track source.id) {
+                <a [routerLink]="sourcePath(source)" [queryParams]="sourceParams(source)">
+                    {{ source.label }}
+                </a>
+                }
+            </div>
+
+            <p class="chat-meta">
+                Inventory covered: {{ reply.coverage }} households
+                · {{ chatTime(reply.answeredAt) }}
+            </p>
+            }
+        </article>
+        }
+
+        @if (chatPending()) {
+        <p class="chat-thinking" role="status">
+            Reviewing authorised application data…
+        </p>
+        }
+    </div>
+
+    <div class="chat-prompts" aria-label="Suggested questions">
+        @for (prompt of chatPrompts; track prompt) {
+        <button type="button" (click)="sendChat(prompt)" [disabled]="chatPending()">
+            {{ prompt }}
+        </button>
+        }
+    </div>
+
+    @if (chatError()) {
+    <p class="chat-error" role="alert">{{ chatError() }}</p>
+    }
+
+    <form class="chat-form" (ngSubmit)="sendChat()">
+        <label for="chat-question">Your question</label>
+
+        <textarea id="chat-question" name="chatQuestion" [(ngModel)]="chatQuestion"
+            placeholder="Ask about readings, consumption patterns or investigations…" rows="3" maxlength="2000"
+            [disabled]="chatPending()" required></textarea>
+
+        <div class="chat-footer">
+            <p class="chat-hint">
+                {{ chatQuestion.length }}/2,000
+                · AI findings require human review.
+            </p>
+
+            <button class="button primary" type="submit" [disabled]="chatPending() || !chatQuestion.trim()">
+                {{ chatPending() ? 'Preparing reply…' : 'Send question' }}
+            </button>
+        </div>
+    </form>
+</section>
