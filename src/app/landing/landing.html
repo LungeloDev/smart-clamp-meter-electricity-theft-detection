@@ -1,25 +1,277 @@
 <div class="min-h-screen bg-slate-50 font-sans text-slate-900">
- <header class="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
-  <div class="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
-   <a routerLink="/" class="flex items-center gap-3 text-xl font-bold tracking-tight"><span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-950 text-2xl text-emerald-300" aria-hidden="true">ϟ</span>Grid<span class="-ml-3 text-emerald-700">Watch</span></a>
-   <nav class="hidden gap-7 text-sm font-medium text-slate-600 md:flex" aria-label="Main navigation"><a href="#platform">Platform</a><a href="#approach">How it works</a><a href="#pilot">Municipal pilot</a><a href="#questions">Questions</a></nav>
-   <div class="flex gap-2"><a routerLink="/login" class="rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white">Sign in ↗</a><button class="rounded-xl border border-slate-200 px-3 md:hidden" aria-label="Toggle navigation" [attr.aria-expanded]="menuOpen()" aria-controls="landing-navigation" (click)="menuOpen.set(!menuOpen())">☰</button></div>
-  </div>
-  @if(menuOpen()){<nav id="landing-navigation" class="grid gap-4 border-t border-slate-100 p-5 text-sm md:hidden" aria-label="Mobile navigation"><a href="#platform" (click)="menuOpen.set(false)">Platform</a><a href="#approach" (click)="menuOpen.set(false)">How it works</a><a href="#pilot" (click)="menuOpen.set(false)">Municipal pilot</a><a href="#questions" (click)="menuOpen.set(false)">Questions</a></nav>}
- </header>
- <main>
-  <section class="relative overflow-hidden">
-   <div aria-hidden="true" class="pointer-events-none absolute -right-32 -top-32 h-[600px] w-[600px] rounded-full bg-emerald-100/70 blur-3xl"></div>
-   <div class="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
-    <div><p class="text-xs font-bold uppercase tracking-widest text-emerald-700">Municipal electricity intelligence</p><h1 class="mt-6 text-5xl font-semibold leading-tight tracking-tight sm:text-6xl">Electricity visibility.<br><span class="text-emerald-700">Accountable action.</span></h1><p class="mt-6 max-w-xl text-lg leading-8 text-slate-600">Understand the gap between electricity supplied and consumption reported. Give your team the evidence to investigate and the tools to follow through.</p><p class="mt-5 text-sm leading-7 text-slate-500">GridWatch brings network monitoring, technician assignments and incident reporting into one controlled workspace.</p><div class="mt-9 flex flex-wrap gap-3"><a routerLink="/dashboard" class="rounded-xl bg-emerald-700 px-6 py-4 text-sm font-semibold text-white">Open workspace ↗</a><a href="#platform" class="rounded-xl border border-slate-300 bg-white px-6 py-4 text-sm font-semibold">Explore the platform</a></div><p class="mt-7 text-xs text-slate-500">Administrator-provisioned access · Evidence-led investigation</p></div>
-    <div class="rounded-3xl bg-emerald-950 p-8 text-white shadow-2xl shadow-emerald-950/20"><p class="text-xs font-semibold uppercase tracking-widest text-emerald-300">From readings to resolution</p><h2 class="mt-4 text-2xl font-semibold">A connected operational picture.</h2><div class="mt-8 space-y-4">@for(step of steps;track step.number){<div class="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-5"><span class="text-sm font-bold text-emerald-300">{{step.number}}</span><div><h3 class="font-semibold">{{step.title}}</h3><p class="mt-2 text-xs leading-6 text-emerald-100/70">{{step.text}}</p></div></div>}</div></div>
-   </div>
-  </section>
-  <section id="platform" class="scroll-mt-24 border-y border-slate-200 bg-white"><div class="mx-auto max-w-7xl px-5 py-20 sm:px-8"><p class="text-xs font-bold uppercase tracking-widest text-emerald-700">The platform</p><h2 class="mt-4 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">See the network. Coordinate the response.</h2><div class="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">@for(feature of features;track feature.title){<article class="rounded-2xl border border-slate-200 bg-slate-50 p-7"><span class="text-xl text-emerald-600" aria-hidden="true">↗</span><h3 class="mt-5 text-lg font-semibold">{{feature.title}}</h3><p class="mt-3 text-sm leading-7 text-slate-600">{{feature.text}}</p></article>}</div></div></section>
-  <section id="approach" class="scroll-mt-24"><div class="mx-auto max-w-7xl px-5 py-20 sm:px-8"><p class="text-xs font-bold uppercase tracking-widest text-emerald-700">How it works</p><h2 class="mt-4 text-3xl font-semibold tracking-tight">Clear evidence. Recorded decisions.</h2><div class="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">@for(step of steps;track step.number){<article class="border-t-2 border-emerald-600 pt-6"><span class="text-xs font-bold text-emerald-700">{{step.number}}</span><h3 class="mt-4 text-xl font-semibold">{{step.title}}</h3><p class="mt-3 text-sm leading-7 text-slate-600">{{step.text}}</p></article>}</div></div></section>
-  <section id="pilot" class="scroll-mt-24 bg-emerald-950 text-white"><div class="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:gap-20"><div><p class="text-xs font-bold uppercase tracking-widest text-emerald-300">City of Ekurhuleni presentation</p><h2 class="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">A practical pilot for electricity-loss investigation.</h2><p class="mt-6 text-sm leading-8 text-emerald-100/75">GridWatch is being prepared for a municipal presentation focused on electricity visibility, suspected illegal connections and accountable incident management.</p></div><div class="space-y-6"><article class="border-b border-white/15 pb-6"><h3 class="font-semibold text-emerald-200">150 households. Three measurement branches.</h3><p class="mt-3 text-sm leading-7 text-emerald-100/75">The initial dataset covers 150 sample households, historical readings and controlled abnormal conditions. Generated data remains clearly identified.</p></article><article class="border-b border-white/15 pb-6"><h3 class="font-semibold text-emerald-200">Human review remains central.</h3><p class="mt-3 text-sm leading-7 text-emerald-100/75">AI findings and threshold alerts support investigation. An administrator records the human decision before a suspected theft incident is confirmed.</p></article><article><h3 class="font-semibold text-emerald-200">A foundation for measured telemetry.</h3><p class="mt-3 text-sm leading-7 text-emerald-100/75">The current pilot uses stored sample readings. Physical meter integration and field validation are separate deployment steps.</p></article></div></div></section>
-  <section id="questions" class="scroll-mt-24 bg-white"><div class="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-3"><div><p class="text-xs font-bold uppercase tracking-widest text-emerald-700">Common questions</p><h2 class="mt-4 text-3xl font-semibold tracking-tight">Understanding the pilot.</h2></div><div class="space-y-3 lg:col-span-2">@for(item of questions;track item.q){<details class="rounded-2xl border border-slate-200 bg-slate-50"><summary class="cursor-pointer px-6 py-5 text-sm font-semibold">{{item.q}}</summary><p class="px-6 pb-6 text-sm leading-8 text-slate-600">{{item.a}}</p></details>}</div></div></section>
-  <section class="border-t border-slate-200"><div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-5 py-16 sm:px-8 md:flex-row md:items-center"><div><h2 class="text-3xl font-semibold tracking-tight">Ready to review your network?</h2><p class="mt-3 text-sm text-slate-500">Sign in with the account provided by your administrator.</p></div><a routerLink="/login" class="rounded-xl bg-emerald-950 px-6 py-4 text-sm font-semibold text-white">Sign in to GridWatch ↗</a></div></section>
- </main>
- <footer class="border-t border-slate-200 bg-white"><div class="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 px-5 py-7 text-xs text-slate-500 sm:px-8"><p>© {{currentYear}} GridWatch · Municipal electricity intelligence</p><p>Controlled access · Clearly identified data sources</p></div></footer>
+    <header class="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div class="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
+            <a routerLink="/" class="flex items-center gap-3 text-xl font-bold tracking-tight"
+                aria-label="GridWatch home">
+                <span
+                    class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-950 text-2xl text-emerald-300"
+                    aria-hidden="true">
+                    ϟ
+                </span>
+
+                Grid<span class="-ml-3 text-emerald-700">Watch</span>
+            </a>
+
+            <nav class="hidden gap-7 text-sm font-medium text-slate-600 md:flex" aria-label="Main navigation">
+                <a href="#platform" class="transition hover:text-emerald-700">
+                    Platform
+                </a>
+
+                <a href="#approach" class="transition hover:text-emerald-700">
+                    How it works
+                </a>
+
+                <a href="#questions" class="transition hover:text-emerald-700">
+                    Questions
+                </a>
+            </nav>
+
+            <div class="flex gap-2">
+                <a routerLink="/login"
+                    class="rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                    Sign in ↗
+                </a>
+
+                <button type="button" class="rounded-xl border border-slate-200 px-3 md:hidden"
+                    aria-label="Toggle navigation" [attr.aria-expanded]="menuOpen()" aria-controls="landing-navigation"
+                    (click)="menuOpen.set(!menuOpen())">
+                    ☰
+                </button>
+            </div>
+        </div>
+
+        @if (menuOpen()) {
+        <nav id="landing-navigation" class="grid gap-4 border-t border-slate-100 bg-white p-5 text-sm md:hidden"
+            aria-label="Mobile navigation">
+            <a href="#platform" (click)="menuOpen.set(false)">
+                Platform
+            </a>
+
+            <a href="#approach" (click)="menuOpen.set(false)">
+                How it works
+            </a>
+
+            <a href="#questions" (click)="menuOpen.set(false)">
+                Questions
+            </a>
+        </nav>
+        }
+    </header>
+
+    <main>
+        <section class="relative overflow-hidden">
+            <div aria-hidden="true"
+                class="pointer-events-none absolute -right-32 -top-32 h-[600px] w-[600px] rounded-full bg-emerald-100/70 blur-3xl">
+            </div>
+
+            <div class="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-widest text-emerald-700">
+                        Municipal electricity intelligence
+                    </p>
+
+                    <h1 class="mt-6 text-5xl font-semibold leading-tight tracking-tight sm:text-6xl">
+                        Electricity visibility.<br />
+                        <span class="text-emerald-700">
+                            Accountable action.
+                        </span>
+                    </h1>
+
+                    <p class="mt-6 max-w-xl text-lg leading-8 text-slate-600">
+                        Understand the gap between electricity supplied and
+                        consumption reported. Give your team the evidence to
+                        investigate and the tools to follow through.
+                    </p>
+
+                    <p class="mt-5 text-sm leading-7 text-slate-500">
+                        GridWatch brings network monitoring, technician
+                        assignments and incident reporting into one controlled
+                        workspace.
+                    </p>
+
+                    <div class="mt-9 flex flex-wrap gap-3">
+                        <a routerLink="/dashboard"
+                            class="rounded-xl bg-emerald-700 px-6 py-4 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                            Open workspace ↗
+                        </a>
+
+                        <a href="#platform"
+                            class="rounded-xl border border-slate-300 bg-white px-6 py-4 text-sm font-semibold transition hover:border-emerald-600 hover:text-emerald-800">
+                            Explore the platform
+                        </a>
+                    </div>
+
+                    <p class="mt-7 text-xs text-slate-500">
+                        Controlled access · Evidence-led investigation
+                    </p>
+                </div>
+
+                <div class="rounded-3xl bg-emerald-950 p-8 text-white shadow-2xl shadow-emerald-950/20">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-emerald-300">
+                        From readings to resolution
+                    </p>
+
+                    <h2 class="mt-4 text-2xl font-semibold">
+                        A connected operational picture.
+                    </h2>
+
+                    <div class="mt-8 space-y-4">
+                        @for (step of steps; track step.number) {
+                        <div class="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+                            <span class="text-sm font-bold text-emerald-300">
+                                {{ step.number }}
+                            </span>
+
+                            <div>
+                                <h3 class="font-semibold">
+                                    {{ step.title }}
+                                </h3>
+
+                                <p class="mt-2 text-xs leading-6 text-emerald-100/70">
+                                    {{ step.text }}
+                                </p>
+                            </div>
+                        </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="platform" class="scroll-mt-24 border-y border-slate-200 bg-white">
+            <div class="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+                <p class="text-xs font-bold uppercase tracking-widest text-emerald-700">
+                    The platform
+                </p>
+
+                <h2 class="mt-4 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
+                    See the network. Coordinate the response.
+                </h2>
+
+                <p class="mt-5 max-w-2xl text-sm leading-8 text-slate-600">
+                    Bring household visibility, operational monitoring and
+                    investigation management together so your team can assess
+                    conditions and document its response.
+                </p>
+
+                <div class="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    @for (feature of features; track feature.title) {
+                    <article class="rounded-2xl border border-slate-200 bg-slate-50 p-7">
+                        <span class="text-xl text-emerald-600" aria-hidden="true">
+                            ↗
+                        </span>
+
+                        <h3 class="mt-5 text-lg font-semibold">
+                            {{ feature.title }}
+                        </h3>
+
+                        <p class="mt-3 text-sm leading-7 text-slate-600">
+                            {{ feature.text }}
+                        </p>
+                    </article>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section id="approach" class="scroll-mt-24">
+            <div class="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+                <p class="text-xs font-bold uppercase tracking-widest text-emerald-700">
+                    How it works
+                </p>
+
+                <h2 class="mt-4 text-3xl font-semibold tracking-tight">
+                    Clear evidence. Recorded decisions.
+                </h2>
+
+                <p class="mt-5 max-w-2xl text-sm leading-8 text-slate-600">
+                    Follow a structured process from reviewing network readings
+                    to assigning investigations and recording outcomes.
+                </p>
+
+                <div class="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                    @for (step of steps; track step.number) {
+                    <article class="border-t-2 border-emerald-600 pt-6">
+                        <span class="text-xs font-bold text-emerald-700">
+                            {{ step.number }}
+                        </span>
+
+                        <h3 class="mt-4 text-xl font-semibold">
+                            {{ step.title }}
+                        </h3>
+
+                        <p class="mt-3 text-sm leading-7 text-slate-600">
+                            {{ step.text }}
+                        </p>
+                    </article>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section id="questions" class="scroll-mt-24 bg-white">
+            <div class="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-3">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-widest text-emerald-700">
+                        Common questions
+                    </p>
+
+                    <h2 class="mt-4 text-3xl font-semibold tracking-tight">
+                        Understanding GridWatch.
+                    </h2>
+
+                    <p class="mt-5 text-sm leading-8 text-slate-600">
+                        Learn how access, monitoring and investigation workflows
+                        come together within the platform.
+                    </p>
+                </div>
+
+                <div class="space-y-3 lg:col-span-2">
+                    @for (item of questions; track item.q) {
+                    <details class="rounded-2xl border border-slate-200 bg-slate-50">
+                        <summary class="cursor-pointer px-6 py-5 text-sm font-semibold">
+                            {{ item.q }}
+                        </summary>
+
+                        <p class="px-6 pb-6 text-sm leading-8 text-slate-600">
+                            {{ item.a }}
+                        </p>
+                    </details>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section class="border-t border-slate-200">
+            <div
+                class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-5 py-16 sm:px-8 md:flex-row md:items-center">
+                <div>
+                    <h2 class="text-3xl font-semibold tracking-tight">
+                        Ready to review your network?
+                    </h2>
+
+                    <p class="mt-3 text-sm text-slate-500">
+                        Sign in with the account provided by your administrator.
+                    </p>
+                </div>
+
+                <a routerLink="/login"
+                    class="rounded-xl bg-emerald-950 px-6 py-4 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                    Sign in to GridWatch ↗
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white">
+        <div class="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 px-5 py-7 text-xs text-slate-500 sm:px-8">
+            <p>
+                © {{ currentYear }} GridWatch · Municipal electricity intelligence
+            </p>
+
+            <p>
+                Controlled access · Evidence-led investigation
+            </p>
+        </div>
+    </footer>
 </div>
