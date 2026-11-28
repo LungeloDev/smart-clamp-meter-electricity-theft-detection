@@ -16,8 +16,8 @@
       "architect": {
         "build": {
           "builder": "@angular/build:application",
-          "outputPath": "dist/smartClampMeter/browser",
           "options": {
+            "outputPath": "dist/smartClampMeter",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "assets": [
