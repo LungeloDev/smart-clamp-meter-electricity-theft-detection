@@ -8,6 +8,7 @@ import { firestore } from '../../core/firebase';
 import { AuthService } from '../../core/auth.service';
 import { DataService, Incident } from '../../core/data.service';
 import { MetricCard } from '../../shared/metric-card/metric-card';
+import { createDashboardDemo } from './dashboard-demo';
 @Component({ selector: 'app-operations', standalone: true, imports: [CommonModule, FormsModule, RouterLink, MetricCard], templateUrl: './operations.html', styleUrls: ['../../shared/page.css', './operations.css'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class Operations {
     readonly auth = inject(AuthService); readonly data = inject(DataService); readonly route = inject(ActivatedRoute); readonly router = inject(Router);
@@ -32,7 +33,10 @@ export class Operations {
     readonly openIncidents = computed(() => this.data.incidents().filter(i => !['resolved', 'dismissed'].includes(i.status)));
     readonly critical = computed(() => this.openIncidents().filter(i => i.severity === 'critical').length);
     readonly confirmed = computed(() => this.data.incidents().filter(i => i.humanVerified).length);
-    readonly networks = computed(() => this.data.run()?.networks ?? []);
+    readonly demoMode = signal(true);
+    readonly demoReadings = signal(createDashboardDemo());
+    readonly showingDemo = computed(() => this.view() === 'dashboard' && this.demoMode());
+    readonly networks = computed(() => this.showingDemo() ? this.demoReadings().networks : this.data.run()?.networks ?? []);
     readonly totals = computed(() => {
         const n = this.networks(), complete = n.length > 0 && n.every((x: any) => x.reportedKw !== null);
         const supply = n.length ? n.reduce((s: number, x: any) => s + (x.supplyKw ?? 0), 0) : null;
@@ -43,6 +47,9 @@ export class Operations {
         points.forEach((p, i) => { if (p.powerKw === null) { connected = false; return; } path += `${connected ? 'L' : 'M'}${(10 + i / Math.max(1, points.length - 1) * 780).toFixed(1)},${(145 - p.powerKw / max * 130).toFixed(1)} `; connected = true; }); return path;
     });
     readonly statuses = ['open', 'assigned', 'investigating', 'review', 'confirmed', 'dismissed', 'resolved'];
+    refreshDemo() {
+        this.demoReadings.set(createDashboardDemo());
+    }
     constructor() {
         this.checkpoint.set(this.route.snapshot.queryParamMap.get('checkpoint') ?? '');
         effect(() => { const settings = this.data.settings(); if (settings) this.config = { ...settings }; });

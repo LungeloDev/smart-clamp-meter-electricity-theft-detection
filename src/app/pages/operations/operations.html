@@ -4,7 +4,9 @@
         <p class="page-description">Electricity visibility, evidence-led investigation and accountable follow-up.</p>
     </div>
     <div class="header-actions no-print">
-        @if(auth.isAdmin()){<button class="button primary" [disabled]="pending()"
+        @if(showingDemo()){
+        <button class="button primary" type="button" (click)="refreshDemo()">Refresh demo readings</button>
+        } @else if(auth.isAdmin()){<button class="button primary" [disabled]="pending()"
             (click)="act('analyse')">{{pending()?'Working…':'Run analysis now'}}</button>}
         @if(view()==='reports'){<button class="button" (click)="exportCsv()">Export CSV</button><button class="button"
             (click)="print()">Print report</button>}
@@ -204,22 +206,42 @@
  @if(data.dataset()?.source==='sample'){ These generated measurements are for the municipal pilot; they are not field measurements.}
 </div> -->
 @if(view()==='dashboard'||view()==='network'){
+@if(view()==='dashboard'){
+<section class="note dashboard-source" aria-label="Dashboard data source">
+    <div aria-live="polite">
+        @if(showingDemo()){
+        <strong>Demo readings · 150 sample households</strong>
+        <p>Randomised on page load and refresh. Updated {{demoReadings().generatedAt | date:'dd MMM yyyy HH:mm:ss':'+0200'}} SAST.</p>
+        <p>These checkpoint values are illustrative. Household details and incident counts below use saved records.</p>
+        } @else {
+        <strong>Saved monitoring results</strong>
+        <p>Source: {{data.run()?.source ?? 'unavailable'}}.
+            @if(data.run()?.completedAt){Analysed {{data.run().completedAt | date:'dd MMM yyyy HH:mm':'+0200'}} SAST.}
+            New measurements are required to update the saved balances.</p>
+        }
+    </div>
+    <button class="button no-print" type="button" (click)="demoMode.set(!demoMode())">
+        {{showingDemo() ? 'Use saved analysis' : 'Use demo readings'}}
+    </button>
+</section>
+}
 <div class="metrics-grid">
-    <app-metric-card label="Latest analysed supply" [value]="totals().supply" unit="kW" tone="success"
+    <app-metric-card [label]="showingDemo() ? 'Demo supply' : 'Latest analysed supply'" [value]="totals().supply" unit="kW" tone="success"
         description="Sum of checkpoint branch supply." />
-    <app-metric-card label="Reported consumption" [value]="totals().reported" unit="kW" tone="info"
-        description="Unavailable if telemetry is incomplete." />
+    <app-metric-card [label]="showingDemo() ? 'Demo consumption' : 'Reported consumption'" [value]="totals().reported" unit="kW" tone="info"
+        [description]="showingDemo() ? 'Generated household consumption across three checkpoints.' : 'Unavailable if telemetry is incomplete.'" />
     <app-metric-card label="Expected technical loss" [value]="totals().technical" unit="kW"
         description="Illustrative model: 3% of supply." />
     <app-metric-card label="Unexplained difference" [value]="totals().loss" unit="kW" tone="warning"
-        description="Latest analysed complete network balance." />
+        [description]="showingDemo() ? 'Demo supply less consumption and technical loss.' : 'Latest analysed complete network balance.'" />
 </div>
 <section class="panel">
     <div class="panel-heading">
         <div><span class="eyebrow">TRF-001</span>
             <h2>Distribution checkpoints</h2>
-            <p class="panel-description">Grouped branches keep the 150-household network readable. Values reflect the
-                latest saved monitoring run.</p>
+            <p class="panel-description">{{showingDemo()
+                ? 'Three sample branches of 50 households. Values reflect the current randomised demo; household links open saved records.'
+                : 'Grouped branches keep the 150-household network readable. Values reflect the latest saved monitoring run.'}}</p>
         </div><a class="text-link" routerLink="/meters">Browse households →</a>
     </div>
     <div class="checkpoint-grid">
@@ -240,7 +262,7 @@
                     <dd>{{cp.lossKw===null?'Unavailable':(cp.lossKw | number:'1.2-2')+' kW'}}</dd>
                 </div>
                 <div>
-                    <dt>Six-hour loss energy</dt>
+                    <dt>{{showingDemo() ? 'Demo six-hour loss energy' : 'Six-hour loss energy'}}</dt>
                     <dd>{{cp.lossEnergyKwh===null?'Unavailable':(cp.lossEnergyKwh | number:'1.2-2')+' kWh'}}</dd>
                 </div>
                 <div>
