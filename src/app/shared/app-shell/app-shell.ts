@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@ang
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
-@Component({selector:'app-shell',standalone:true,imports:[RouterLink,RouterLinkActive,RouterOutlet],templateUrl:'./app-shell.html',styleUrl:'./app-shell.css',changeDetection:ChangeDetectionStrategy.OnPush,host:{'(document:keydown.escape)':'closeMenu()'}})
+import { MonitoringControls } from '../monitoring-controls/monitoring-controls';
+@Component({selector:'app-shell',standalone:true,imports:[RouterLink,RouterLinkActive,RouterOutlet,MonitoringControls],templateUrl:'./app-shell.html',styleUrl:'./app-shell.css',changeDetection:ChangeDetectionStrategy.OnPush,host:{'(document:keydown.escape)':'closeMenu()'}})
 export class AppShell {
  readonly auth=inject(AuthService);readonly data=inject(DataService);private readonly router=inject(Router);
  readonly mobileMenuOpen=signal(false);

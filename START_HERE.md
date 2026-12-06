@@ -39,7 +39,7 @@ The local gateway verifies Firebase Auth emulator tokens and invokes the same ca
 6. Sign out and sign in as the local technician. Only assigned incidents are visible. Add notes and move an investigation to review. Administration and confirmation actions are denied.
 7. Return as administrator, record a review outcome and print the investigation report.
 8. Filter Reports by date, status, severity or technician. Export CSV or print.
-9. Run monitoring twice. The same 15-minute window and settings reuse their saved run; unchanged conditions do not generate duplicate notification emails.
+9. Select **Refresh readings & analyse** twice, including from Households or AI analysis. Each sample refresh changes the saved readings and run revision, even within the same 15-minute window. Check that the household history, dashboard balances and AI findings refer to that revision. Ongoing conditions do not generate duplicate notification emails. Unchanged measured datasets retain their normal monitoring cache.
 
 ## Production Firebase configuration
 
@@ -103,7 +103,20 @@ The normal `npm start` / production build connects to the live Firebase project.
 
 ## Data interpretation
 
-The stored pilot source is **sample**, never measured telemetry. Seeding is idempotent and preserves its initial timestamps: it does not fabricate fresh measurements each time monitoring runs. After the configured freshness limit, the analysis reports stale data. Physical meter ingestion has not been connected and is a separate deployment task.
+The stored pilot source is **sample**, never measured telemetry. Initial seeding remains idempotent. Each manual **Refresh readings & analyse** request and scheduled six-hour sample run generates a new randomised revision, atomically saves all 150 current meter records, 150 histories and 192 quarter-hour network intervals, then performs threshold detection and AI review on that exact revision. Asset IDs, household locations and investigation decisions are retained. Current sample readings are complete, with historical telemetry gaps retained for data-quality exercises. Physical meter ingestion remains a separate deployment task; monitoring a measured dataset never regenerates its readings.
+
+The shared refresh control is available on every page to administrators. Dashboard, network, household details, histories, alerts, reports and the AI page all read saved Firebase records. The AI page shows the backend's validated findings rather than a separate simulator summary. Chat reads the same saved records; a new dataset revision resets its server-side conversational context. Historical interval evidence uses versioned IDs, so a refresh cannot overwrite evidence referenced by an earlier report. Sample revisions bypass the old monitoring cache; unchanged measured datasets retain normal caching.
+
+**Deploy both backend and frontend for this change.** Deploy the updated `api` callable and `monitorNetwork` scheduled function to the existing Firebase project, then publish the Angular build through Netlify. A frontend-only deployment cannot refresh Firebase measurements. After deployment, sign in as an administrator and select **Refresh readings & analyse** from any page. The saved result should show source `sample`, fresh data and coverage of 150 households; an OpenAI configuration/provider error is displayed separately if AI review cannot complete.
+
+From the updated checkout, with dependencies installed and the existing project secrets configured:
+
+```bash
+npx --prefix functions firebase login
+npx --prefix functions firebase deploy --only functions:gridwatch:api,functions:gridwatch:monitorNetwork --project electricity-theft-detect-4a90b
+```
+
+Merge/publish the matching frontend changes through the existing Netlify deployment after the backend deployment succeeds. Firestore rules do not need changing for this update.
 
 Spikes and telemetry failures are not labelled confirmed theft. Only administrators can confirm suspected/reporting-discrepancy cases after investigation and a recorded human review. Technicians can investigate assigned incidents and submit findings for review.
 

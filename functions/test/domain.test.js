@@ -44,3 +44,24 @@ test('technicians cannot confirm cases or bypass investigation review',()=>{
  assert.equal(allowedTransition('admin','open','confirmed'),false);
  assert.equal(allowedTransition('admin','review','confirmed'),true);
 });
+test('randomised revisions have stable assets, reproducible histories and fresh current coverage',()=>{
+ const a=buildDataset(anchor,1234),b=buildDataset(anchor,5678);
+ assert.deepEqual(buildDataset(anchor,1234),a);
+ assert.notEqual(a.id,b.id);
+ assert.deepEqual(a.meters.map(m=>m.id),b.meters.map(m=>m.id));
+ assert.notDeepEqual(a.meters.map(m=>m.powerKw),b.meters.map(m=>m.powerKw));
+ assert.equal(a.meters.filter(m=>m.powerKw===null).length,0);
+ assert.ok(a.intervals.every(i=>i.datasetId===a.id&&i.id.startsWith(a.id)));
+ for(const dataset of [a,b]){
+  const result=evaluate(dataset.meters,dataset.intervals,DEFAULTS,anchor);
+  assert.equal(result.coverage,150);assert.equal(result.fresh,true);
+  assert.equal(result.telemetryComplete,true);
+  assert.ok(result.candidates.some(c=>c.type==='reporting_discrepancy'));
+  assert.ok(result.candidates.some(c=>c.type==='consumption_spike'));
+  for(const network of result.networks){
+   const reported=dataset.meters.filter(m=>m.checkpointId===network.id).reduce((sum,m)=>sum+m.powerKw,0);
+   assert.ok(Math.abs(reported-network.reportedKw)<1e-8);
+   assert.ok(Math.abs(Math.max(0,network.supplyKw*.97-network.reportedKw)-network.lossKw)<1e-8);
+  }
+ }
+});

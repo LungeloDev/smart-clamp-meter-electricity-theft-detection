@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { firestore } from '../../core/firebase';
 import { AuthService } from '../../core/auth.service';
 import { DataService, Incident } from '../../core/data.service';
@@ -62,47 +62,14 @@ export class Operations {
         this.error.set('');
         this.message.set('');
 
-        if (action === 'analyse') {
-            this.analysisResult.set(null);
-        }
-
         try {
-            const result = await this.data.call(action, payload);
-
+            const result = action === 'analyse'
+                ? await this.data.analyse()
+                : await this.data.call(action, payload);
             if (action === 'analyse') {
-                if (
-                    typeof result?.id !== 'string' ||
-                    !result.id ||
-                    result.id.includes('/')
-                ) {
-                    throw new Error(
-                        'Monitoring finished without a valid result reference.',
-                    );
-                }
-
-                // Read the exact report returned by this request.
-                // This also handles a previously cached monitoring run.
-                const saved = await getDoc(
-                    doc(firestore, 'analysisRuns', result.id),
-                );
-
-                if (!saved.exists()) {
-                    throw new Error(
-                        'The completed analysis report could not be found.',
-                    );
-                }
-
-                this.analysisResult.set({
-                    ...saved.data(),
-                    id: saved.id,
-                    cached: result.cached === true,
-                });
-
-                this.message.set(
-                    result.cached
-                        ? 'Showing the saved analysis for this monitoring window.'
-                        : 'Analysis completed. The saved findings are shown below.',
-                );
+                this.message.set(result.cached
+                    ? 'Showing the saved analysis for this monitoring window.'
+                    : 'Shared readings and analysis updated. All pages use these saved results.');
             } else {
                 this.message.set(success);
             }
@@ -120,30 +87,7 @@ export class Operations {
             this.pending.set(false);
         }
     }
-    readonly analysisResult = signal<any | null>(null);
 
-    analysisCandidate(candidateId: string) {
-        return this.analysisResult()?.candidates?.find(
-            (candidate: { id: string }) => candidate.id === candidateId,
-        ) ?? null;
-    }
-
-    aiActionLabel(action: string): string {
-        const labels: Record<string, string> = {
-            check_meter:
-                'Inspect the meter, its configuration and measurement accuracy.',
-            inspect_checkpoint:
-                'Inspect the checkpoint and its downstream network connections.',
-            restore_telemetry:
-                'Restore missing telemetry before drawing conclusions about consumption.',
-            compare_intervals:
-                'Compare checkpoint and household measurements covering the same time intervals.',
-            review_baseline:
-                'Compare the reported consumption with the stored historical baseline.',
-        };
-
-        return labels[action] ?? this.display(action);
-    }
     async sendInvite() { const result = await this.act('invite', this.invite, 'Account provisioned; invitation email queued.'); if (result) this.invite = { displayName: '', email: '', role: 'technician' }; }
     async createIncident() { const result = await this.act('createIncident', this.manual, 'Incident created.'); if (result) { this.manual = { title: '', description: '', meterId: '' }; await this.router.navigate(['/incidents'], { queryParams: { id: result.id } }); } }
     async incidentAction(operation: string, status?: string) { const incident = this.selected(); if (!incident) return; const result = await this.act('incident', { id: incident.id, operation, status, note: this.note }); if (result) this.note = ''; }
