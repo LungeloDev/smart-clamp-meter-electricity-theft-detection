@@ -3,13 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { firestore } from '../../core/firebase';
 import { AuthService } from '../../core/auth.service';
 import { DataService, Incident } from '../../core/data.service';
 import { MetricCard } from '../../shared/metric-card/metric-card';
-import { createDashboardDemo } from './dashboard-demo';
-@Component({ selector: 'app-operations', standalone: true, imports: [CommonModule, FormsModule, RouterLink, MetricCard], templateUrl: './operations.html', styleUrls: ['../../shared/page.css', './operations.css'], changeDetection: ChangeDetectionStrategy.OnPush })
+import { AnalysisResults } from '../../shared/analysis-results/analysis-results';
+@Component({ selector: 'app-operations', standalone: true, imports: [CommonModule, FormsModule, RouterLink, MetricCard, AnalysisResults], templateUrl: './operations.html', styleUrls: ['../../shared/page.css', './operations.css'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class Operations {
     readonly auth = inject(AuthService); readonly data = inject(DataService); readonly route = inject(ActivatedRoute); readonly router = inject(Router);
     readonly routeData = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
@@ -33,10 +33,7 @@ export class Operations {
     readonly openIncidents = computed(() => this.data.incidents().filter(i => !['resolved', 'dismissed'].includes(i.status)));
     readonly critical = computed(() => this.openIncidents().filter(i => i.severity === 'critical').length);
     readonly confirmed = computed(() => this.data.incidents().filter(i => i.humanVerified).length);
-    readonly demoMode = signal(true);
-    readonly demoReadings = signal(createDashboardDemo());
-    readonly showingDemo = computed(() => this.view() === 'dashboard' && this.demoMode());
-    readonly networks = computed(() => this.showingDemo() ? this.demoReadings().networks : this.data.run()?.networks ?? []);
+    readonly networks = computed(() => this.data.run()?.networks ?? []);
     readonly totals = computed(() => {
         const n = this.networks(), complete = n.length > 0 && n.every((x: any) => x.reportedKw !== null);
         const supply = n.length ? n.reduce((s: number, x: any) => s + (x.supplyKw ?? 0), 0) : null;
@@ -47,9 +44,6 @@ export class Operations {
         points.forEach((p, i) => { if (p.powerKw === null) { connected = false; return; } path += `${connected ? 'L' : 'M'}${(10 + i / Math.max(1, points.length - 1) * 780).toFixed(1)},${(145 - p.powerKw / max * 130).toFixed(1)} `; connected = true; }); return path;
     });
     readonly statuses = ['open', 'assigned', 'investigating', 'review', 'confirmed', 'dismissed', 'resolved'];
-    refreshDemo() {
-        this.demoReadings.set(createDashboardDemo());
-    }
     constructor() {
         this.checkpoint.set(this.route.snapshot.queryParamMap.get('checkpoint') ?? '');
         effect(() => { const settings = this.data.settings(); if (settings) this.config = { ...settings }; });
@@ -74,42 +68,14 @@ export class Operations {
         }
 
         try {
-            const result = await this.data.call(action, payload);
-
+            const result = action === 'analyse'
+                ? await this.data.analyse()
+                : await this.data.call(action, payload);
             if (action === 'analyse') {
-                if (
-                    typeof result?.id !== 'string' ||
-                    !result.id ||
-                    result.id.includes('/')
-                ) {
-                    throw new Error(
-                        'Monitoring finished without a valid result reference.',
-                    );
-                }
-
-                // Read the exact report returned by this request.
-                // This also handles a previously cached monitoring run.
-                const saved = await getDoc(
-                    doc(firestore, 'analysisRuns', result.id),
-                );
-
-                if (!saved.exists()) {
-                    throw new Error(
-                        'The completed analysis report could not be found.',
-                    );
-                }
-
-                this.analysisResult.set({
-                    ...saved.data(),
-                    id: saved.id,
-                    cached: result.cached === true,
-                });
-
-                this.message.set(
-                    result.cached
-                        ? 'Showing the saved analysis for this monitoring window.'
-                        : 'Analysis completed. The saved findings are shown below.',
-                );
+                this.analysisResult.set(result);
+                this.message.set(result.cached
+                    ? 'Showing the saved analysis for this monitoring window.'
+                    : 'Shared readings and analysis updated. All pages use these saved results.');
             } else {
                 this.message.set(success);
             }
@@ -129,28 +95,6 @@ export class Operations {
     }
     readonly analysisResult = signal<any | null>(null);
 
-    analysisCandidate(candidateId: string) {
-        return this.analysisResult()?.candidates?.find(
-            (candidate: { id: string }) => candidate.id === candidateId,
-        ) ?? null;
-    }
-
-    aiActionLabel(action: string): string {
-        const labels: Record<string, string> = {
-            check_meter:
-                'Inspect the meter, its configuration and measurement accuracy.',
-            inspect_checkpoint:
-                'Inspect the checkpoint and its downstream network connections.',
-            restore_telemetry:
-                'Restore missing telemetry before drawing conclusions about consumption.',
-            compare_intervals:
-                'Compare checkpoint and household measurements covering the same time intervals.',
-            review_baseline:
-                'Compare the reported consumption with the stored historical baseline.',
-        };
-
-        return labels[action] ?? this.display(action);
-    }
     async sendInvite() { const result = await this.act('invite', this.invite, 'Account provisioned; invitation email queued.'); if (result) this.invite = { displayName: '', email: '', role: 'technician' }; }
     async createIncident() { const result = await this.act('createIncident', this.manual, 'Incident created.'); if (result) { this.manual = { title: '', description: '', meterId: '' }; await this.router.navigate(['/incidents'], { queryParams: { id: result.id } }); } }
     async incidentAction(operation: string, status?: string) { const incident = this.selected(); if (!incident) return; const result = await this.act('incident', { id: incident.id, operation, status, note: this.note }); if (result) this.note = ''; }

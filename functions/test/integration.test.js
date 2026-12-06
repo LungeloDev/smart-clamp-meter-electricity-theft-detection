@@ -22,6 +22,7 @@ test('seeding is idempotent and persists 150 histories and 192 network intervals
 test('unprovisioned callers cannot access backend actions',async()=>{
  await assert.rejects(call('unknown',{action:'seed'}),/not provisioned/);
  await assert.rejects(call('tech',{action:'invite',email:'new@example.test'}),/Administrator access/);
+ await assert.rejects(call('tech',{action:'analyse'}),/Administrator access/);
 });
 test('administrator invitation provisions an account and queues its action link',async()=>{
  await call('admin',{action:'invite',displayName:'Invited technician',email:'invited@example.test',role:'technician'});
@@ -67,4 +68,70 @@ test('AI failure preserves threshold detection and its persisted run status',asy
  const result=await runMonitor('test','test','http://localhost:4200','admin',factory);
  assert.equal(result.aiStatus,'failed');assert.ok(result.candidateCount>0);
  assert.equal((await db.doc(`analysisRuns/${result.id}`).get()).data().aiStatus,'failed');
+});
+test('sample refresh repairs missing intervals and shares the exact fresh revision with AI and every household',async()=>{
+ const oldMeters=(await db.collection('meters').get()).docs.map(d=>d.data());
+ // Reproduce the screenshot: inventory exists, but there are no usable monitoring intervals.
+ const oldIntervals=await db.collection('intervals').get();
+ const remove=db.batch();oldIntervals.docs.forEach(d=>remove.delete(d.ref));await remove.commit();
+ const inputs=[];
+ const factory=()=>({responses:{create:async request=>{
+  const input=JSON.parse(request.input);inputs.push(input);
+  assert.equal(input.households.length,150);
+  assert.equal(input.coverage.suppliedHouseholds,150);
+  assert.equal(input.source,'sample');assert.ok(input.candidates.length>0);
+  return{output_text:JSON.stringify({findings:input.candidates.map(c=>({candidateId:c.id,assessment:'review_recommended',priority:'normal',evidenceIds:c.evidenceIds,actions:['compare_intervals']}))})};
+ }}});
+ const first=await runMonitor('test','test','http://localhost:4200','admin',factory,{refreshSample:true});
+ const firstReport=(await db.doc(`analysisRuns/${first.id}`).get()).data();
+ const firstInterval=inputs[0].candidates[0].evidenceIds.find(id=>id.startsWith('intervals/'));
+ const evidenceBefore=(await db.doc(firstInterval).get()).data();
+ const mails=(await db.collection('mail').get()).size;
+ const second=await runMonitor('test','test','http://localhost:4200','admin',factory,{refreshSample:true});
+ assert.notEqual(second.id,first.id);assert.equal(inputs.length,2);assert.equal(second.cached,undefined);
+ const metadata=(await db.doc('settings/dataset').get()).data();
+ const latest=(await db.doc('settings/latestRun').get()).data();
+ const meters=(await db.collection('meters').get()).docs.map(d=>d.data());
+ assert.equal(latest.datasetId,metadata.id);assert.equal(inputs[1].datasetId,metadata.id);
+ assert.equal(latest.coverage,150);assert.equal(latest.fresh,true);assert.equal(latest.aiStatus,'complete');
+ assert.notEqual(firstReport.datasetId,latest.datasetId);
+ assert.deepEqual(meters.map(m=>m.id),oldMeters.map(m=>m.id));
+ assert.notDeepEqual(meters.map(m=>m.powerKw),oldMeters.map(m=>m.powerKw));
+ for(const meter of meters){
+  const history=(await db.doc(`history/${meter.id}`).get()).data();
+  assert.equal(meter.datasetId,metadata.id);assert.equal(history.datasetId,metadata.id);
+  assert.equal(history.points.length,192);assert.equal(history.points.at(-1).powerKw,meter.powerKw);
+  assert.equal(history.points.at(-1).at,meter.at);
+  assert.ok(Date.now()-meter.at<15*60000);
+  assert.equal(inputs[1].households.find(h=>h.meterId===meter.id).currentKw,meter.powerKw);
+ }
+ for(const network of latest.networks){
+  const sum=meters.filter(m=>m.checkpointId===network.id).reduce((s,m)=>s+m.powerKw,0);
+  assert.ok(Math.abs(sum-network.reportedKw)<1e-8);
+ }
+ assert.deepEqual((await db.doc(firstInterval).get()).data(),evidenceBefore,'earlier evidence remains immutable');
+ assert.equal((await db.doc(`incidents/${incident}`).get()).data().humanVerified,true);
+ assert.equal((await db.collection('mail').get()).size,mails,'ongoing conditions do not re-notify each refresh');
+});
+test('the administrator analyse endpoint refreshes shared data before local AI configuration is checked',async()=>{
+ process.env.OPENAI_API_KEY='local-disabled';
+ const before=(await db.doc('settings/dataset').get()).data().id;
+ const result=await call('admin',{action:'analyse'});
+ const saved=(await db.doc(`analysisRuns/${result.id}`).get()).data();
+ assert.notEqual(saved.datasetId,before);assert.equal(saved.coverage,150);assert.equal(saved.fresh,true);
+ assert.equal(saved.aiStatus,'not_configured');assert.equal(saved.actor,'admin');
+});
+test('refresh refuses measured inventories and monitoring never regenerates a measured dataset',async()=>{
+ const ref=db.doc('meters/EKM-100001'),original=(await ref.get()).data();
+ await ref.update({source:'measured'});
+ const before=(await db.doc('settings/dataset').get()).data();
+ await assert.rejects(seedData({refresh:true}),/Refusing to replace/);
+ assert.deepEqual((await db.doc('settings/dataset').get()).data(),before);
+ assert.equal((await ref.get()).data().source,'measured');
+ await ref.set(original);
+ await db.doc('settings/dataset').set({...before,source:'measured',id:'measured-pilot',seed:0});
+ const valuesBefore=(await db.collection('meters').get()).docs.map(d=>d.data());
+ await runMonitor('test','test','http://localhost:4200','admin',()=>({}),{refreshSample:true});
+ assert.equal((await db.doc('settings/dataset').get()).data().id,'measured-pilot');
+ assert.deepEqual((await db.collection('meters').get()).docs.map(d=>d.data()),valuesBefore);
 });

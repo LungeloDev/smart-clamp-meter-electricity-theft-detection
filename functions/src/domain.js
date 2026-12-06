@@ -2,17 +2,23 @@ export const STEP=900000, SIX_HOURS=24*STEP;
 export const CP_IDS=['CP-001','CP-002','CP-003'];
 export const DEFAULTS={lossPercent:5,minLossKw:1,spikeRatio:2.5,sustainedIntervals:2,staleMinutes:90,defaultTechnician:''};
 export const meterId=i=>`EKM-${100001+i}`;
-export function buildDataset(anchor){
+export function buildDataset(anchor,seed=0){
+ // A seeded refresh varies load while retaining reproducible evidence and stable asset IDs.
+ let state=seed>>>0;
+ const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+ const variation=Array.from({length:150},()=>seed?0.75+random()*.5:1);
  const end=Math.floor(anchor/STEP)*STEP, intervals=[], histories=Array.from({length:150},()=>[]), lastSeen=Array(150).fill(0);
  for(let n=0;n<192;n++){
   const at=end-(191-n)*STEP,hour=(at/3600000+2)%24,reference=[0,0,0], readings=[];
   for(let i=0;i<150;i++){
-   const base=.35+((i*37)%90)/100;
+   const base=(.35+((i*37)%90)/100)*variation[i];
    let actual=base*(.6+.35*Math.exp(-((hour-7)**2)/5)+.55*Math.exp(-((hour-19)**2)/9))*(1+.03*Math.sin(n+i));
+   if(seed)actual*=.95+random()*.1;
    if(n>=188&&i>=20&&i<25)actual*=4;
    reference[Math.floor(i/50)]+=actual;
    let reported=n>=168&&i<8?actual*.45:actual;
-   if(n>=184&&i>=140&&i<143)reported=null;
+   // Refreshed samples retain historical gaps, with current telemetry restored.
+   if((seed?n>=176&&n<184:n>=184)&&i>=140&&i<143)reported=null;
    if(reported!==null)lastSeen[i]=at;
    const powerKw=reported===null?null:Number(reported.toFixed(4));
    readings.push({id:meterId(i),checkpointId:CP_IDS[Math.floor(i/50)],powerKw}); histories[i].push({at,powerKw});
@@ -21,7 +27,8 @@ export function buildDataset(anchor){
   intervals.push({id:String(at),at,source:'sample',meters:readings,checkpoints:reference.map((power,i)=>({id:CP_IDS[i],supplyKw:power/.97}))});
  }
  const meters=histories.map((points,i)=>({id:meterId(i),householdId:`HH-${String(i+1).padStart(3,'0')}`,location:`Sample household ${String(i+1).padStart(3,'0')}`,checkpointId:CP_IDS[Math.floor(i/50)],transformerId:'TRF-001',source:'sample',powerKw:points.at(-1).powerKw,at:end,lastSeenAt:lastSeen[i]}));
- return{id:`sample-${end}`,source:'sample',end,meters,intervals,histories};
+ const id=seed?`sample-${end}-${seed}`:`sample-${end}`;
+ return{id,seed,source:'sample',end,meters,intervals:intervals.map(x=>({...x,id:seed?`${id}-${x.at}`:x.id,datasetId:id})),histories};
 }
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 export function evaluate(meters,intervals,config,now){

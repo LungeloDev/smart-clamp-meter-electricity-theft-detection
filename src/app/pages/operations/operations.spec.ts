@@ -4,102 +4,83 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
-import { createDashboardDemo } from './dashboard-demo';
 import { Operations } from './operations';
+import { AiAnalysis } from '../ai-analysis/ai-analysis';
+import { MonitoringControls } from '../../shared/monitoring-controls/monitoring-controls';
 
-describe('Dashboard demo readings', () => {
-    it('keeps the 150-household power balance and six-hour energy physically consistent', () => {
-        for (let iteration = 0; iteration < 50; iteration++) {
-            const demo = createDashboardDemo();
-            expect(demo.networks.map(cp => cp.id)).toEqual(['CP-001', 'CP-002', 'CP-003']);
-            expect(demo.networks.reduce((sum, cp) => sum + cp.householdCount, 0)).toBe(150);
-            for (const cp of demo.networks) {
-                expect(cp.reportedKw).toBeGreaterThan(0);
-                expect(cp.supplyKw - cp.supplyKw * 0.03 - cp.reportedKw).toBeCloseTo(cp.lossKw, 8);
-                expect(cp.completeIntervals).toBe(24);
-                expect(cp.lossEnergyKwh).toBeGreaterThan(0);
-                // All generated intervals vary by at most 30% around the same baseline.
-                expect(cp.lossEnergyKwh / (cp.lossKw * 6)).toBeGreaterThanOrEqual(0.85 / 1.15);
-                expect(cp.lossEnergyKwh / (cp.lossKw * 6)).toBeLessThanOrEqual(1.15 / 0.85);
-            }
-        }
-    });
+const report = {
+    id: 'run-2', datasetId: 'revision-2', source: 'sample', status: 'complete',
+    fresh: true, coverage: 150, inventoryHouseholds: 150, completedAt: Date.now(),
+    networks: ['CP-001', 'CP-002', 'CP-003'].map(id => ({
+        id, householdCount: 50, supplyKw: 100, reportedKw: 90, lossKw: 7,
+        lossEnergyKwh: 42, completeIntervals: 24, expectedIntervals: 24,
+    })),
+    aiStatus: 'complete', candidates: [{id: 'loss-CP-002', title: 'Unexplained checkpoint imbalance', type: 'reporting_discrepancy', checkpointId: 'CP-002'}],
+    findings: [{candidateId: 'loss-CP-002', priority: 'normal', assessment: 'review_recommended',
+        evidenceIds: ['intervals/revision-2-1'], actions: ['compare_intervals']}],
+};
 
-    const savedNetwork = { id: 'CP-001', householdCount: 50, supplyKw: 100, reportedKw: 90, lossKw: 7 };
+describe('Shared saved monitoring results', () => {
     let data: any;
-
     beforeEach(async () => {
+        const params = convertToParamMap({});
         data = {
             settings: signal(null), meters: signal([]), incidents: signal([]), users: signal([]),
-            error: signal(''), loading: signal(false), run: signal<any>(null),
-            call: vi.fn(),
+            error: signal(''), loading: signal(false), run: signal<any>(null), analysing: signal(false),
+            dataset: signal({id: 'revision-1', source: 'sample', householdCount: 150}),
+            analysisLabel: () => 'Refresh readings & analyse',
+            call: vi.fn(), analyse: vi.fn(async () => { data.run.set(report); return report; }),
         };
-        const params = convertToParamMap({});
         await TestBed.configureTestingModule({
-            imports: [Operations],
-            providers: [
+            imports: [Operations, AiAnalysis, MonitoringControls], providers: [
                 provideRouter([]),
-                { provide: AuthService, useValue: { isAdmin: () => true } },
-                { provide: DataService, useValue: data },
-                { provide: ActivatedRoute, useValue: {
-                    data: of({ view: 'dashboard' }), paramMap: of(params), queryParamMap: of(params),
-                    snapshot: { data: { view: 'dashboard' }, paramMap: params, queryParamMap: params },
-                } },
+                {provide: AuthService, useValue: {isAdmin: () => true, member: signal({uid: 'admin', role: 'admin'})}},
+                {provide: DataService, useValue: data},
+                {provide: ActivatedRoute, useValue: {
+                    data: of({view: 'dashboard'}), paramMap: of(params), queryParamMap: of(params),
+                    snapshot: {data: {view: 'dashboard'}, paramMap: params, queryParamMap: params},
+                }},
             ],
         }).compileComponents();
     });
 
-    afterEach(() => vi.restoreAllMocks());
-
-    it('renders numbers and three checkpoints even when saved telemetry is stale or missing', () => {
-        const fixture = TestBed.createComponent(Operations);
-        fixture.detectChanges();
-        const page = fixture.nativeElement as HTMLElement;
-        expect(page.textContent).toContain('Demo readings · 150 sample households');
-        expect(page.querySelectorAll('.checkpoint').length).toBe(3);
-        const totals = fixture.componentInstance.totals();
-        expect(totals.supply).toBeGreaterThan(0);
-        expect(totals.supply! - totals.technical! - totals.reported!).toBeCloseTo(totals.loss!, 8);
-        data.run.set({ fresh: false, networks: [] });
-        fixture.detectChanges();
-        expect(page.querySelectorAll('.checkpoint').length).toBe(3);
+    it('dashboard and AI page react to the same saved report without separate generated totals', () => {
+        const dashboard = TestBed.createComponent(Operations);
+        const ai = TestBed.createComponent(AiAnalysis);
+        dashboard.detectChanges(); ai.detectChanges();
+        expect(dashboard.componentInstance.totals().supply).toBeNull();
+        data.run.set(report);
+        dashboard.detectChanges(); ai.detectChanges();
+        expect(dashboard.componentInstance.totals()).toEqual({supply: 300, technical: 9, reported: 270, loss: 21});
+        expect(dashboard.nativeElement.querySelectorAll('.checkpoint').length).toBe(3);
+        expect(ai.nativeElement.textContent).toContain('Unexplained checkpoint imbalance');
+        expect(ai.nativeElement.textContent).toContain('150');
+        expect(ai.nativeElement.textContent).not.toContain('current simulation snapshot');
     });
 
-    it('refreshes immediately without backend calls or changes to saved cases', () => {
-        const random = vi.spyOn(Math, 'random').mockReturnValue(0.75);
-        const fixture = TestBed.createComponent(Operations);
-        fixture.detectChanges();
-        const before = fixture.componentInstance.totals().supply;
-        random.mockReturnValue(0.25);
-        const refresh = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
-            .find(button => button.textContent?.includes('Refresh demo readings'))!;
-        refresh.click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.totals().supply).not.toBe(before);
+    it('global refresh and both analysis entry points call the shared backend analysis method', async () => {
+        const dashboard = TestBed.createComponent(Operations);
+        const ai = TestBed.createComponent(AiAnalysis);
+        const controls = TestBed.createComponent(MonitoringControls);
+        await controls.componentInstance.refresh();
+        await ai.componentInstance.generateAnalysis();
+        await dashboard.componentInstance.act('analyse');
+        expect(data.analyse).toHaveBeenCalledTimes(3);
         expect(data.call).not.toHaveBeenCalled();
-        expect(data.run()).toBeNull();
-        expect(fixture.componentInstance.confirmed()).toBe(0);
-        expect(fixture.componentInstance.openIncidents()).toEqual([]);
+        expect(dashboard.componentInstance.analysisResult()).toBe(report);
+        ai.detectChanges();
+        expect(ai.nativeElement.textContent).toContain('intervals/revision-2-1');
     });
 
-    it('switches to saved analysis and preserves unavailable values for missing telemetry', () => {
-        data.run.set({ source: 'sample', networks: [savedNetwork] });
-        const fixture = TestBed.createComponent(Operations);
-        fixture.detectChanges();
-        const toggle = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
-            .find(button => button.textContent?.includes('Use saved analysis'))!;
-        toggle.click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.totals()).toEqual({ supply: 100, technical: 3, reported: 90, loss: 7 });
-        expect(fixture.nativeElement.textContent).toContain('Run analysis now');
-        data.run.set({ networks: [{ ...savedNetwork, reportedKw: null, lossKw: null }] });
-        expect(fixture.componentInstance.totals().reported).toBeNull();
-        expect(fixture.componentInstance.totals().loss).toBeNull();
-        data.run.set({ fresh: false, networks: [] });
-        expect(fixture.componentInstance.totals().supply).toBeNull();
-        toggle.click();
-        fixture.detectChanges();
-        expect(fixture.componentInstance.networks().length).toBe(3);
-        expect(fixture.componentInstance.totals().supply).toBeGreaterThan(0);
+    it('retains unavailable totals for genuinely missing saved telemetry and shows AI failure honestly', () => {
+        const dashboard = TestBed.createComponent(Operations);
+        const ai = TestBed.createComponent(AiAnalysis);
+        data.run.set({...report, networks: [{...report.networks[0], reportedKw: null, lossKw: null}],
+            aiStatus: 'failed', aiError: 'Provider unavailable', findings: []});
+        dashboard.detectChanges(); ai.detectChanges();
+        expect(dashboard.componentInstance.totals().reported).toBeNull();
+        expect(dashboard.componentInstance.totals().loss).toBeNull();
+        expect(ai.nativeElement.textContent).toContain('Provider unavailable');
+        expect(dashboard.componentInstance.confirmed()).toBe(0);
     });
 });

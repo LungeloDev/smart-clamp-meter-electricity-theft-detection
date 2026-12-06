@@ -1,0 +1,63 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { getDocFromServer } from 'firebase/firestore';
+import { AuthService } from './auth.service';
+import { DataService } from './data.service';
+
+vi.mock('firebase/firestore', () => ({
+    collection: vi.fn(), doc: vi.fn((...args) => args), query: vi.fn(), where: vi.fn(),
+    orderBy: vi.fn(), limit: vi.fn(), getDoc: vi.fn(), getDocFromServer: vi.fn(),
+    onSnapshot: vi.fn(() => () => {}), getFirestore: vi.fn(),
+}));
+
+describe('Shared analysis requests', () => {
+    let service: DataService;
+    let member: ReturnType<typeof signal<any>>;
+    beforeEach(() => {
+        member = signal({uid: 'admin', role: 'admin'});
+        TestBed.configureTestingModule({providers: [
+            {provide: AuthService, useValue: {member, isAdmin: () => member()?.role === 'admin'}},
+        ]});
+        service = TestBed.inject(DataService);
+        TestBed.tick();
+        vi.mocked(getDocFromServer).mockReset();
+    });
+
+    it('loads the exact backend report and publishes it to all page subscribers', async () => {
+        vi.spyOn(service, 'call').mockResolvedValue({id: 'fresh-run'});
+        vi.mocked(getDocFromServer).mockResolvedValue({
+            exists: () => true, id: 'fresh-run', data: () => ({datasetId: 'fresh-data', coverage: 150, fresh: true}),
+        } as any);
+        const result = await service.analyse();
+        expect(service.call).toHaveBeenCalledWith('analyse');
+        expect(getDocFromServer).toHaveBeenCalledWith(expect.arrayContaining(['analysisRuns', 'fresh-run']));
+        expect(result.coverage).toBe(150);
+        expect(service.run()).toBe(result);
+        expect(service.analysing()).toBe(false);
+    });
+
+    it('blocks duplicate requests and clears busy state on provider failure', async () => {
+        let reject!: (error: Error) => void;
+        vi.spyOn(service, 'call').mockImplementation(() => new Promise((_, fail) => {reject = fail;}));
+        const first = service.analyse();
+        expect(service.analysing()).toBe(true);
+        await expect(service.analyse()).rejects.toThrow('already running');
+        reject(Error('Backend unavailable'));
+        await expect(first).rejects.toThrow('Backend unavailable');
+        expect(service.analysing()).toBe(false);
+        expect(service.run()).toBeNull();
+    });
+
+    it('rejects technician refreshes and discards a report if the user signs out', async () => {
+        member.set({uid: 'tech', role: 'technician'});
+        await expect(service.analyse()).rejects.toThrow('Administrator access');
+        member.set({uid: 'admin', role: 'admin'});
+        vi.spyOn(service, 'call').mockResolvedValue({id: 'fresh-run'});
+        vi.mocked(getDocFromServer).mockImplementation(async () => {
+            member.set(null);
+            return {exists: () => true, id: 'fresh-run', data: () => ({coverage: 150})} as any;
+        });
+        await expect(service.analyse()).rejects.toThrow('account changed');
+        expect(service.run()).toBeNull();
+    });
+});

@@ -233,6 +233,7 @@ export const api = onCall({ region, secrets: [OPENAI], timeoutSeconds: 300, memo
 
                 const scope = hash(JSON.stringify([
                     u.role,
+                    dataset.data()?.id ?? null,
                     incidents.docs.map(item => item.id).sort(),
                 ]));
 
@@ -265,6 +266,13 @@ export const api = onCall({ region, secrets: [OPENAI], timeoutSeconds: 300, memo
                             db.doc(`history/${meter.id}`),
                         ),
                     );
+
+                if (dataset.data()?.seed && (
+                    meters.docs.some(meter => meter.data().datasetId !== dataset.data().id) ||
+                    histories.some(history => history.data()?.datasetId !== dataset.data().id)
+                )) {
+                    fail('failed-precondition', 'Readings are being refreshed. Please retry your question shortly.');
+                }
 
                 const households = meters.docs.map((meter, index) => {
                     const value = meter.data();
@@ -381,6 +389,7 @@ export const api = onCall({ region, secrets: [OPENAI], timeoutSeconds: 300, memo
                     expectedHouseholds:
                         dataset.data()?.householdCount ?? null,
                     dataset: pick(dataset.data(), [
+                        'id',
                         'source',
                         'end',
                         'intervalMinutes',
@@ -407,6 +416,7 @@ export const api = onCall({ region, secrets: [OPENAI], timeoutSeconds: 300, memo
                         '/analysis',
                     ),
                     lastAnalysis: pick(latest.data(), [
+                        'datasetId',
                         'completedAt',
                         'fresh',
                         'coverage',
@@ -414,6 +424,7 @@ export const api = onCall({ region, secrets: [OPENAI], timeoutSeconds: 300, memo
                         'telemetryComplete',
                         'networks',
                     ]),
+                    lastAnalysisMatchesDataset: latest.data()?.datasetId === dataset.data()?.id,
                     analysisEvidence: source(
                         'settings/latestRun',
                         'Latest saved analysis',
@@ -588,7 +599,7 @@ Previous replies are not evidence.
                 });
             }
         }
-        case 'analyse': admin(u); return runMonitor(OPENAI.value(), MODEL.value(), URL.value(), u.uid);
+        case 'analyse': admin(u); return runMonitor(OPENAI.value(), MODEL.value(), URL.value(), u.uid,undefined,{refreshSample:true});
         case 'retryMail': {
             admin(u); const id = text(d.id, 128); if (!id || id.includes('/')) fail('invalid-argument', 'Invalid email.');
             await db.runTransaction(async tx => { const ref = db.doc(`mail/${id}`), s = await tx.get(ref); if (s.data()?.status !== 'failed') fail('failed-precondition', 'Only failed, unaccepted messages can be retried.'); tx.update(ref, { status: 'queued', nextAttemptAt: 0, attempts: 0 }); }); return { ok: true };
@@ -621,4 +632,4 @@ export const retryMail = onSchedule({ schedule: 'every 10 minutes', timeZone: 'A
     const pending = await db.collection('mail').where('status', 'in', ['queued', 'failed', 'sending']).get();
     for (const s of pending.docs) { if (s.data().status === 'sending') { if (s.data().leaseUntil < Date.now()) await s.ref.update({ status: 'unknown', error: 'Worker ended before acceptance could be confirmed. Review before resending.' }); } else await deliver(s.ref); }
 });
-export const monitorNetwork = onSchedule({ schedule: '0 */6 * * *', timeZone: 'Africa/Johannesburg', region, secrets: [OPENAI], timeoutSeconds: 300, memory: '512MiB', maxInstances: 1 }, () => runMonitor(OPENAI.value(), MODEL.value(), URL.value()));
+export const monitorNetwork = onSchedule({ schedule: '0 */6 * * *', timeZone: 'Africa/Johannesburg', region, secrets: [OPENAI], timeoutSeconds: 300, memory: '512MiB', maxInstances: 1 }, () => runMonitor(OPENAI.value(), MODEL.value(), URL.value(),'scheduler',undefined,{refreshSample:true}));
