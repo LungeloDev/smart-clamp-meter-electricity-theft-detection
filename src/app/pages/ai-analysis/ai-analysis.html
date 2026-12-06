@@ -4,15 +4,7 @@
         <h1>AI analysis</h1>
         <p class="page-description">Review the same saved household readings, checkpoint balances and incidents shown throughout GridWatch.</p>
     </div>
-    @if(auth.isAdmin()){
-    <div class="header-actions">
-        <button class="button primary" type="button" [disabled]="data.analysing()" (click)="generateAnalysis()">
-            {{data.analysing() ? 'Updating readings and analysis…' : data.analysisLabel()}}
-        </button>
-    </div>
-    }
 </header>
-@if(analysisError()){<div class="note warning" role="alert">{{analysisError()}}</div>}
 @if(data.run(); as run){
 <app-analysis-results [run]="run" />
 } @else {

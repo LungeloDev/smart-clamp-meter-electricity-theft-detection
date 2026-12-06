@@ -83,6 +83,7 @@ test('sample refresh repairs missing intervals and shares the exact fresh revisi
   return{output_text:JSON.stringify({findings:input.candidates.map(c=>({candidateId:c.id,assessment:'review_recommended',priority:'normal',evidenceIds:c.evidenceIds,actions:['compare_intervals']}))})};
  }}});
  const first=await runMonitor('test','test','http://localhost:4200','admin',factory,{refreshSample:true});
+ assert.equal(first.monitoringVersion,2);assert.equal(first.sampleRefreshed,true);
  const firstReport=(await db.doc(`analysisRuns/${first.id}`).get()).data();
  const firstInterval=inputs[0].candidates[0].evidenceIds.find(id=>id.startsWith('intervals/'));
  const evidenceBefore=(await db.doc(firstInterval).get()).data();
@@ -117,6 +118,7 @@ test('the administrator analyse endpoint refreshes shared data before local AI c
  process.env.OPENAI_API_KEY='local-disabled';
  const before=(await db.doc('settings/dataset').get()).data().id;
  const result=await call('admin',{action:'analyse'});
+ assert.equal(result.monitoringVersion,2);assert.equal(result.sampleRefreshed,true);
  const saved=(await db.doc(`analysisRuns/${result.id}`).get()).data();
  assert.notEqual(saved.datasetId,before);assert.equal(saved.coverage,150);assert.equal(saved.fresh,true);
  assert.equal(saved.aiStatus,'not_configured');assert.equal(saved.actor,'admin');

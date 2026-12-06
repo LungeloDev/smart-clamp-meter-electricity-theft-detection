@@ -199,7 +199,6 @@ export class AiAnalysis {
   readonly data = inject(DataService);
   readonly auth = inject(AuthService);
 
-  readonly analysisError = signal('');
 
   readonly chatMessages = signal<ChatMessage[]>([]);
   readonly chatPending = signal(false);
@@ -352,12 +351,4 @@ export class AiAnalysis {
     }
   }
 
-  async generateAnalysis(): Promise<void> {
-    this.analysisError.set('');
-    try {
-      await this.data.analyse();
-    } catch (error: unknown) {
-      this.analysisError.set(error instanceof Error ? error.message : 'Analysis failed. Please retry.');
-    }
-  }
 }

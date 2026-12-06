@@ -7,6 +7,7 @@ import { DataService } from '../../core/data.service';
 import { Operations } from './operations';
 import { AiAnalysis } from '../ai-analysis/ai-analysis';
 import { MonitoringControls } from '../../shared/monitoring-controls/monitoring-controls';
+import { AppShell } from '../../shared/app-shell/app-shell';
 
 const report = {
     id: 'run-2', datasetId: 'revision-2', source: 'sample', status: 'complete',
@@ -29,10 +30,11 @@ describe('Shared saved monitoring results', () => {
             error: signal(''), loading: signal(false), run: signal<any>(null), analysing: signal(false),
             dataset: signal({id: 'revision-1', source: 'sample', householdCount: 150}),
             analysisLabel: () => 'Refresh readings & analyse',
+            sampleStale:()=>false,
             call: vi.fn(), analyse: vi.fn(async () => { data.run.set(report); return report; }),
         };
         await TestBed.configureTestingModule({
-            imports: [Operations, AiAnalysis, MonitoringControls], providers: [
+            imports: [Operations, AiAnalysis, MonitoringControls,AppShell], providers: [
                 provideRouter([]),
                 {provide: AuthService, useValue: {isAdmin: () => true, member: signal({uid: 'admin', role: 'admin'})}},
                 {provide: DataService, useValue: data},
@@ -58,18 +60,31 @@ describe('Shared saved monitoring results', () => {
         expect(ai.nativeElement.textContent).not.toContain('current simulation snapshot');
     });
 
-    it('global refresh and both analysis entry points call the shared backend analysis method', async () => {
+    it('keeps a single global refresh control and confines saved findings to the AI page', async () => {
         const dashboard = TestBed.createComponent(Operations);
         const ai = TestBed.createComponent(AiAnalysis);
-        const controls = TestBed.createComponent(MonitoringControls);
-        await controls.componentInstance.refresh();
-        await ai.componentInstance.generateAnalysis();
-        await dashboard.componentInstance.act('analyse');
-        expect(data.analyse).toHaveBeenCalledTimes(3);
+        const shell = TestBed.createComponent(AppShell);
+        shell.detectChanges();dashboard.detectChanges();ai.detectChanges();
+        const buttons=(fixture:any)=>Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+            .filter(button=>button.textContent?.includes('Refresh readings & analyse'));
+        expect(buttons(shell).length).toBe(1);
+        expect(buttons(dashboard).length).toBe(0);
+        expect(buttons(ai).length).toBe(0);
+        buttons(shell)[0].click();
+        await shell.whenStable();
+        expect(data.analyse).toHaveBeenCalledTimes(1);
         expect(data.call).not.toHaveBeenCalled();
-        expect(dashboard.componentInstance.analysisResult()).toBe(report);
-        ai.detectChanges();
+        dashboard.detectChanges();ai.detectChanges();
+        expect(dashboard.nativeElement.querySelector('app-analysis-results')).toBeNull();
         expect(ai.nativeElement.textContent).toContain('intervals/revision-2-1');
+    });
+
+    it('shows a failed-refresh error without a success notice',async()=>{
+        data.analyse.mockRejectedValue(Error('Refresh failed: the server did not produce fresh household readings.'));
+        const controls=TestBed.createComponent(MonitoringControls);
+        await controls.componentInstance.refresh();controls.detectChanges();
+        expect(controls.nativeElement.querySelector('[role="alert"]').textContent).toContain('Refresh failed');
+        expect(controls.nativeElement.textContent).not.toContain('Shared readings and analysis updated');
     });
 
     it('retains unavailable totals for genuinely missing saved telemetry and shows AI failure honestly', () => {

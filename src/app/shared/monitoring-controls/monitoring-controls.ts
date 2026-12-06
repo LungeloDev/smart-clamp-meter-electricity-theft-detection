@@ -6,17 +6,19 @@ import { AuthService } from '../../core/auth.service';
 @Component({
     selector: 'app-monitoring-controls', standalone: true, imports: [DatePipe],
     template: `
-        <section class="note monitoring-controls" aria-label="Shared monitoring data">
+        <section class="note monitoring-controls" [class.warning]="data.sampleStale()" aria-label="Shared monitoring data">
             <div aria-live="polite">
                 <strong>{{data.dataset()?.source === 'sample' ? 'Shared sample readings' : 'Shared monitoring data'}}</strong>
                 @if(data.dataset(); as dataset){
                 <p>{{dataset.householdCount}} households · Readings through {{dataset.end | date:'dd MMM yyyy HH:mm':'+0200'}} SAST.
-                    @if(dataset.source === 'sample'){Generated pilot data. All pages and AI use these saved readings.}</p>
+                    @if(dataset.source === 'sample'){Generated pilot data.}</p>
                 } @else {
                 <p>No dataset is configured. Run analysis to initialise the sample pilot.</p>
                 }
                 @if(data.analysing()){
                 <p role="status">Updating shared readings and analysis…</p>
+                } @else if(data.sampleStale()){
+                <p>The saved readings are stale. Analysis needs fresh readings before it can assess the network.</p>
                 } @else if(data.dataset()?.seed && data.dataset()?.id !== data.run()?.datasetId){
                 <p>The sample readings are newer than the saved analysis. Run analysis to update the findings.</p>
                 }

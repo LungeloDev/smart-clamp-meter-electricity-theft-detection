@@ -10,11 +10,11 @@ export async function runMonitor(apiKey,model,appUrl,actor='scheduler',createCli
   if((s.data()?.until??0)>now)throw Error('Analysis is already running');
   tx.set(lock,{token,until:now+360000});
  });
- let runRef;
+ let runRef,refreshedDatasetId=null;
  try{
   if(refreshSample){
    const source=await db.doc('settings/dataset').get();
-   if(!source.exists||source.data().source==='sample')await seedData({refresh:true,actor});
+   if(!source.exists||source.data().source==='sample')refreshedDatasetId=(await seedData({refresh:true,actor})).id;
   }
   now=Date.now();
   const dataset=await db.doc('settings/dataset').get();
@@ -28,7 +28,7 @@ export async function runMonitor(apiKey,model,appUrl,actor='scheduler',createCli
   const runId=`${Math.floor(now/900000)}-${dataset.data()?.id??'empty'}-${hash(JSON.stringify(config)).slice(0,8)}`;
   runRef=db.doc(`analysisRuns/${runId}`);
   const prior=await runRef.get();
-  if(prior.data()?.status==='complete')return{id:runId,cached:true};
+  if(prior.data()?.status==='complete')return{id:runId,cached:true,datasetId:prior.data().datasetId??null,sampleRefreshed:false,monitoringVersion:2};
   await runRef.set({id:runId,status:'running',actor,startedAt:now});
   // Old overlapping sample intervals must never be mixed with a newer revision.
   const intervals=windows.docs.map(d=>d.data()).filter(x=>dataset.data()?.source==='sample'
@@ -92,7 +92,7 @@ export async function runMonitor(apiKey,model,appUrl,actor='scheduler',createCli
    inventoryHouseholds:meters.length,fresh:result.fresh,telemetryComplete:result.telemetryComplete,
    networks:result.networks,candidates:result.candidates,findings,aiStatus,aiError,thresholds:config};
   await runRef.set(report);await db.doc('settings/latestRun').set(report);
-  return{id:runId,candidateCount:result.candidates.length,aiStatus};
+  return{id:runId,candidateCount:result.candidates.length,aiStatus,datasetId:report.datasetId,sampleRefreshed:refreshedDatasetId!==null&&refreshedDatasetId===report.datasetId,monitoringVersion:2};
  }catch(e){if(runRef)await runRef.set({status:'failed',error:'Monitoring failed; inspect backend logs.',completedAt:Date.now()},{merge:true});throw e;}
  finally{await db.runTransaction(async tx=>{const s=await tx.get(lock);if(s.data()?.token===token)tx.set(lock,{until:0,token:null});});}
 }

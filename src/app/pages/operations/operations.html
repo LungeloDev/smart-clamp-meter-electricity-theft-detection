@@ -4,8 +4,6 @@
         <p class="page-description">Electricity visibility, evidence-led investigation and accountable follow-up.</p>
     </div>
     <div class="header-actions no-print">
-        @if(auth.isAdmin()){<button class="button primary" [disabled]="pending() || data.analysing()"
-            (click)="act('analyse')">{{pending() || data.analysing() ? 'Working…' : data.analysisLabel()}}</button>}
         @if(view()==='reports'){<button class="button" (click)="exportCsv()">Export CSV</button><button class="button"
             (click)="print()">Print report</button>}
     </div>
@@ -13,9 +11,6 @@
 @if(data.error()){<div class="note warning" role="alert">{{data.error()}}</div>}
 @if(error()){<div class="note warning" role="alert">{{error()}}</div>}
 @if(message()){<div class="note" role="status">{{message()}}</div>}
-@if(analysisResult(); as run){
-<app-analysis-results [run]="run" [closable]="true" (closed)="analysisResult.set(null)" />
-}
 @if(data.loading()){<div class="note neutral">Loading authorised workspace data…</div>}
 <!-- <div class="note neutral">
  <strong>Data source: {{data.dataset()?.source??'not configured'}}.</strong>

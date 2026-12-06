@@ -8,8 +8,7 @@ import { firestore } from '../../core/firebase';
 import { AuthService } from '../../core/auth.service';
 import { DataService, Incident } from '../../core/data.service';
 import { MetricCard } from '../../shared/metric-card/metric-card';
-import { AnalysisResults } from '../../shared/analysis-results/analysis-results';
-@Component({ selector: 'app-operations', standalone: true, imports: [CommonModule, FormsModule, RouterLink, MetricCard, AnalysisResults], templateUrl: './operations.html', styleUrls: ['../../shared/page.css', './operations.css'], changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-operations', standalone: true, imports: [CommonModule, FormsModule, RouterLink, MetricCard], templateUrl: './operations.html', styleUrls: ['../../shared/page.css', './operations.css'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class Operations {
     readonly auth = inject(AuthService); readonly data = inject(DataService); readonly route = inject(ActivatedRoute); readonly router = inject(Router);
     readonly routeData = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
@@ -63,16 +62,11 @@ export class Operations {
         this.error.set('');
         this.message.set('');
 
-        if (action === 'analyse') {
-            this.analysisResult.set(null);
-        }
-
         try {
             const result = action === 'analyse'
                 ? await this.data.analyse()
                 : await this.data.call(action, payload);
             if (action === 'analyse') {
-                this.analysisResult.set(result);
                 this.message.set(result.cached
                     ? 'Showing the saved analysis for this monitoring window.'
                     : 'Shared readings and analysis updated. All pages use these saved results.');
@@ -93,7 +87,6 @@ export class Operations {
             this.pending.set(false);
         }
     }
-    readonly analysisResult = signal<any | null>(null);
 
     async sendInvite() { const result = await this.act('invite', this.invite, 'Account provisioned; invitation email queued.'); if (result) this.invite = { displayName: '', email: '', role: 'technician' }; }
     async createIncident() { const result = await this.act('createIncident', this.manual, 'Incident created.'); if (result) { this.manual = { title: '', description: '', meterId: '' }; await this.router.navigate(['/incidents'], { queryParams: { id: result.id } }); } }
