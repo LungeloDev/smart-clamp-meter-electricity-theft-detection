@@ -42,12 +42,7 @@ interface SavedBalance {
 @Component({
   selector: 'app-network-simulation',
   standalone: true,
-  imports: [
-    DecimalPipe,
-    FormsModule,
-    RouterLink,
-    MetricCard,
-  ],
+  imports: [DecimalPipe, FormsModule, RouterLink, MetricCard],
   templateUrl: './network-simulation.html',
   styleUrls: [
     '../../shared/page.css',
@@ -67,12 +62,10 @@ export class NetworkSimulation {
   readonly page = signal(0);
 
   readonly pageSize = 20;
-
   private readonly now = signal(Date.now());
 
   readonly staleMinutes = computed(() => {
     const value = Number(this.data.settings()?.staleMinutes);
-
     return Number.isFinite(value) && value > 0 ? value : 90;
   });
 
@@ -109,7 +102,6 @@ export class NetworkSimulation {
     for (const meter of this.meters()) {
       const transformerId =
         meter.transformerId?.trim() || '__unassigned_transformer__';
-
       const checkpointId =
         meter.checkpointId?.trim() || '__unassigned_checkpoint__';
 
@@ -118,10 +110,9 @@ export class NetworkSimulation {
       if (!transformer) {
         transformer = {
           id: transformerId,
-          label:
-            transformerId === '__unassigned_transformer__'
-              ? 'Unassigned transformer'
-              : transformerId,
+          label: transformerId === '__unassigned_transformer__'
+            ? 'Unassigned transformer'
+            : transformerId,
           branches: [],
         };
 
@@ -137,10 +128,9 @@ export class NetworkSimulation {
           key: JSON.stringify([transformerId, checkpointId]),
           id: checkpointId,
           transformerId,
-          label:
-            checkpointId === '__unassigned_checkpoint__'
-              ? 'Unassigned checkpoint'
-              : checkpointId,
+          label: checkpointId === '__unassigned_checkpoint__'
+            ? 'Unassigned checkpoint'
+            : checkpointId,
           meters: [],
         };
 
@@ -162,10 +152,9 @@ export class NetworkSimulation {
 
   readonly checkpointOptions = computed(() =>
     this.groups()
-      .filter(
-        transformer =>
-          !this.transformerFilter() ||
-          transformer.id === this.transformerFilter(),
+      .filter(transformer =>
+        !this.transformerFilter() ||
+        transformer.id === this.transformerFilter(),
       )
       .flatMap(transformer =>
         transformer.branches.map(branch => ({
@@ -179,27 +168,25 @@ export class NetworkSimulation {
     const query = this.search().trim().toLowerCase();
 
     return this.groups()
-      .filter(
-        transformer =>
-          !this.transformerFilter() ||
-          transformer.id === this.transformerFilter(),
+      .filter(transformer =>
+        !this.transformerFilter() ||
+        transformer.id === this.transformerFilter(),
       )
       .map(transformer => ({
         ...transformer,
         branches: transformer.branches
-          .filter(
-            branch =>
-              !this.checkpointFilter() ||
-              branch.key === this.checkpointFilter(),
+          .filter(branch =>
+            !this.checkpointFilter() ||
+            branch.key === this.checkpointFilter(),
           )
           .map(branch => ({
             ...branch,
-            meters: branch.meters.filter(meter => {
-              const matchesState =
+            meters: branch.meters.filter(meter =>
+              (
                 !this.stateFilter() ||
-                this.readingState(meter) === this.stateFilter();
-
-              const matchesSearch =
+                this.readingState(meter) === this.stateFilter()
+              ) &&
+              (
                 !query ||
                 [
                   meter.id,
@@ -209,10 +196,9 @@ export class NetworkSimulation {
                   branch.label,
                 ].some(value =>
                   (value ?? '').toLowerCase().includes(query),
-                );
-
-              return matchesState && matchesSearch;
-            }),
+                )
+              ),
+            ),
           }))
           .filter(branch => branch.meters.length > 0),
       }))
@@ -233,10 +219,7 @@ export class NetworkSimulation {
 
   readonly selectedBranch = computed(() => {
     const meter = this.selectedMeter();
-
-    if (!meter) {
-      return null;
-    }
+    if (!meter) return null;
 
     return this.groups()
       .flatMap(transformer => transformer.branches)
@@ -283,22 +266,17 @@ export class NetworkSimulation {
   );
 
   readonly sourceSummary = computed(() =>
-    [
-      ...new Set(
-        this.meters().map(meter => this.sourceLabel(meter.source)),
-      ),
-    ].join(' · '),
+    [...new Set(
+      this.meters().map(meter => this.sourceLabel(meter.source)),
+    )].join(' · '),
   );
 
   readonly pageCount = computed(() =>
-    Math.max(
-      1,
-      Math.ceil(this.visibleMeters().length / this.pageSize),
-    ),
+    Math.max(1, Math.ceil(this.visibleMeters().length / this.pageSize)),
   );
 
   readonly currentPage = computed(() =>
-    Math.min(this.page(), this.pageCount() - 1),
+    Math.max(0, Math.min(this.page(), this.pageCount() - 1)),
   );
 
   readonly pageMeters = computed(() =>
@@ -311,27 +289,36 @@ export class NetworkSimulation {
   readonly selectedBalance = computed<SavedBalance | null>(() => {
     const branch = this.selectedBranch();
     const run = this.data.run();
+    const datasetEnd = this.number(this.data.dataset()?.end);
 
-    if (!branch || !Array.isArray(run?.networks)) {
+    if (
+      !branch ||
+      run?.status !== 'complete' ||
+      !Array.isArray(run.networks)
+    ) {
       return null;
+    }
+
+    if (datasetEnd !== null) {
+      const aligned = typeof run.datasetEnd === 'number'
+        ? run.datasetEnd === datasetEnd
+        : typeof run.startedAt === 'number' &&
+        run.startedAt >= datasetEnd;
+
+      if (!aligned) return null;
     }
 
     const matchingBranches = this.groups()
       .flatMap(transformer => transformer.branches)
       .filter(item => item.id === branch.id);
 
-    // Avoid attaching a balance to an ambiguous checkpoint ID.
-    if (matchingBranches.length !== 1) {
-      return null;
-    }
+    if (matchingBranches.length !== 1) return null;
 
     const value = run.networks.find(
       (network: { id: string }) => network.id === branch.id,
     );
 
-    if (!value) {
-      return null;
-    }
+    if (!value) return null;
 
     return {
       supplyKw: this.number(value.supplyKw),
@@ -367,22 +354,27 @@ export class NetworkSimulation {
   }
 
   readingState(meter: Meter): ReadingState {
+    if (this.number(meter.powerKw) === null) return 'unavailable';
+
     const at = this.number(meter.at);
+    const seen = this.number(meter.lastSeenAt);
+    const end = this.number(this.data.dataset()?.end);
 
     if (
-      this.number(meter.powerKw) === null ||
-      !at ||
+      at === null ||
+      seen === null ||
       at <= 0 ||
-      at > this.now() + 60000
+      seen <= 0
     ) {
-      return 'unavailable';
+      return 'stale';
     }
 
-    const lastSeen = this.number(meter.lastSeenAt) ?? at;
+    const age = this.now() - Math.min(at, seen);
 
     return (
-      this.now() - Math.min(at, lastSeen) >
-      this.staleMinutes() * 60000
+      age < 0 ||
+      age > this.staleMinutes() * 60000 ||
+      (end !== null && end > 0 && at !== end)
     )
       ? 'stale'
       : 'reporting';
@@ -391,29 +383,23 @@ export class NetworkSimulation {
   stateLabel(meter: Meter): string {
     return {
       reporting: 'Reporting',
-      stale: 'Stale reading',
+      stale: 'Stale or misaligned',
       unavailable: 'Unavailable',
     }[this.readingState(meter)];
   }
 
-  sourceLabel(value: string): string {
-    if (['sample', 'generated', 'simulation'].includes(value)) {
-      return 'Generated data';
+  sourceLabel(source: string): string {
+    if (['sample', 'generated', 'simulation'].includes(source)) {
+      return 'Generated sample data';
     }
 
-    if (value === 'measured') {
-      return 'Measured data';
-    }
-
-    return value ? `Source: ${value}` : 'Source unspecified';
+    if (source === 'measured') return 'Measured data';
+    return source ? `Source: ${source}` : 'Source unspecified';
   }
 
   formatTime(value: unknown): string {
     const at = this.number(value);
-
-    if (!at || at <= 0) {
-      return 'Unavailable';
-    }
+    if (at === null || at <= 0) return 'Unavailable';
 
     return new Date(at).toLocaleString('en-ZA', {
       timeZone: 'Africa/Johannesburg',

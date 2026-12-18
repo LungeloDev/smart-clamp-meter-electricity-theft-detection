@@ -4,8 +4,8 @@
         <h1>Dashboard</h1>
 
         <p class="page-description">
-            Understand electricity supply, reported consumption and
-            potential reporting gaps across your simulated network.
+            Review saved network measurements, household reporting
+            and incidents requiring investigation.
         </p>
     </div>
 
@@ -20,140 +20,289 @@
     </div>
 </header>
 
-<div class="metrics-grid">
-    <app-metric-card label="Transformer supply" [value]="simulation.transformerSupplyKw()" unit="kW" tone="success"
-        description="Total simulated power entering the network." iconPath="m13 2-8 12h6l-1 8 9-13h-6l1-7Z" />
+<div class="note neutral dashboard-source">
+    <strong>{{ sourceLabel() }}.</strong>
 
-    <app-metric-card label="Reported consumption" [value]="simulation.reportedConsumptionKw()" unit="kW" tone="info"
-        [description]="
-      simulation.telemetryComplete()
-        ? 'Combined readings from all registered meters.'
-        : 'Unavailable while a meter is not reporting.'
-    " />
+    @if (readingEnd(); as end) {
+    Readings through
+    {{ end | date: 'dd MMM yyyy, HH:mm' : '+0200' }} SAST.
+    } @else {
+    No saved reading timestamp is available.
+    }
 
-    <app-metric-card label="Expected technical loss" [value]="simulation.technicalLossKw()" unit="kW"
-        description="Modelled at 3% of transformer supply." badge="3% technical-loss model" />
-
-    <app-metric-card label="Unexplained loss" [value]="simulation.unexplainedLossKw()" unit="kW" [tone]="
-      !simulation.telemetryComplete()
-        ? 'neutral'
-        : (simulation.unexplainedLossKw() ?? 0) > 0.1
-          ? 'danger'
-          : 'success'
-    " description="Supply less technical loss and complete reported consumption." />
+    @if (data.dataset()?.source === 'sample') {
+    Physical meter telemetry is not represented by these generated readings.
+    }
 </div>
 
-@if (!simulation.telemetryComplete()) {
+@if (data.error()) {
+<div class="note warning" role="alert">
+    <strong>Application data could not be loaded.</strong>
+    {{ data.error() }}
+</div>
+}
+
+<div class="metrics-grid">
+    <app-metric-card label="Network supply" [value]="totals().supplyKw" unit="kW" tone="success"
+        description="Aggregate checkpoint supply from the latest aligned analysis."
+        iconPath="m13 2-8 12h6l-1 8 9-13h-6l1-7Z" />
+
+    <app-metric-card label="Reported consumption" [value]="totals().reportedKw" unit="kW" tone="info" [description]="
+      totals().complete
+        ? 'Combined consumption from complete checkpoint balances.'
+        : 'Unavailable until fresh, complete readings can be reconciled.'
+    " />
+
+    <app-metric-card label="Expected technical loss" [value]="totals().technicalLossKw" unit="kW"
+        description="Calculated using the backend assumption of 3% of supply." badge="3% technical-loss model" />
+
+    <app-metric-card label="Unexplained difference" [value]="totals().unexplainedKw" unit="kW" [tone]="
+      totals().unexplainedKw === null
+        ? 'neutral'
+        : (totals().unexplainedKw ?? 0) > 0
+          ? 'warning'
+          : 'success'
+    " description="Sum of unexplained checkpoint differences after technical losses." />
+</div>
+
+@if (!analysisAligned()) {
 <div class="note warning">
-    <strong>Network balance is temporarily unavailable.</strong>
-    A missing meter reading is treated as unavailable telemetry,
-    rather than zero consumption.
+    <strong>A matching saved analysis is required.</strong>
+    Open AI analysis to review or refresh the current reading window.
+</div>
+} @else if (!fresh()) {
+<div class="note warning">
+    <strong>The saved readings are stale.</strong>
+    Current power-balance values remain unavailable until fresh data
+    is analysed.
+</div>
+} @else if (!totals().complete) {
+<div class="note warning">
+    <strong>The complete network balance is unavailable.</strong>
+    Missing readings are treated as unavailable telemetry, rather than
+    zero consumption. Available checkpoint results remain listed below.
 </div>
 }
 
 <div class="two-column">
-    <app-network-diagram title="Distribution network" />
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <span class="eyebrow">DISTRIBUTION CHECKPOINTS</span>
+                <h2>Saved network balance</h2>
+            </div>
+
+            <a class="text-link" routerLink="/network">
+                View topology →
+            </a>
+        </div>
+
+        <p class="panel-description">
+            Values describe the saved analysis window.
+            Checkpoint supply is not an independent transformer measurement.
+        </p>
+
+        <div class="checkpoint-list">
+            @for (checkpoint of checkpoints(); track checkpoint.id) {
+            <article class="checkpoint-card">
+                <div class="checkpoint-heading">
+                    <h3>{{ checkpoint.id }}</h3>
+                    <span class="checkpoint-meta">
+                        {{ checkpoint.householdCount }} households
+                    </span>
+                </div>
+
+                <dl class="detail-list">
+                    <div>
+                        <dt>Supply</dt>
+                        <dd>
+                            @if (checkpoint.supplyKw === null) {
+                            Unavailable
+                            } @else {
+                            {{ checkpoint.supplyKw | number: '1.2-2' }} kW
+                            }
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Reported consumption</dt>
+                        <dd>
+                            @if (checkpoint.reportedKw === null) {
+                            Unavailable
+                            } @else {
+                            {{ checkpoint.reportedKw | number: '1.2-2' }} kW
+                            }
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Unexplained difference</dt>
+                        <dd>
+                            @if (checkpoint.lossKw === null) {
+                            Unavailable
+                            } @else {
+                            {{ checkpoint.lossKw | number: '1.2-2' }} kW
+                            }
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Complete intervals</dt>
+                        <dd>
+                            {{ checkpoint.completeIntervals }}
+                            / {{ checkpoint.expectedIntervals }}
+                        </dd>
+                    </div>
+                </dl>
+            </article>
+            } @empty {
+            <p>No saved checkpoint analysis is available.</p>
+            }
+        </div>
+    </section>
 
     <div class="stack">
         <section class="panel">
             <div class="panel-heading">
                 <div>
-                    <span class="eyebrow">CURRENT SCENARIO</span>
-                    <h2>{{ simulation.currentScenario().name }}</h2>
+                    <span class="eyebrow">HOUSEHOLD COVERAGE</span>
+                    <h2>Reporting status</h2>
                 </div>
-
-                <span class="scenario-symbol" aria-hidden="true">ϟ</span>
             </div>
-
-            <p class="scenario-copy">
-                {{ simulation.currentScenario().description }}
-            </p>
 
             <dl class="detail-list">
                 <div>
                     <dt>Registered meters</dt>
-                    <dd>{{ simulation.readings().length }}</dd>
+                    <dd>{{ data.meters().length }}</dd>
                 </div>
 
                 <div>
-                    <dt>Meters reporting</dt>
-                    <dd>{{ simulation.totals().onlineMeterCount }}</dd>
+                    <dt>Current readings available</dt>
+                    <dd>{{ reportingCount() }}</dd>
                 </div>
 
                 <div>
-                    <dt>Meters offline</dt>
-                    <dd>{{ simulation.totals().offlineMeterCount }}</dd>
+                    <dt>Stale or misaligned readings</dt>
+                    <dd>{{ staleCount() }}</dd>
                 </div>
 
                 <div>
-                    <dt>Unacknowledged alerts</dt>
-                    <dd>{{ simulation.activeAlerts().length }}</dd>
+                    <dt>Unavailable readings</dt>
+                    <dd>{{ unavailableCount() }}</dd>
                 </div>
 
                 <div>
-                    <dt>Elapsed simulation time</dt>
-                    <dd>{{ simulation.simulationClock() }}</dd>
+                    <dt>Active accessible incidents</dt>
+                    <dd>{{ activeAlerts().length }}</dd>
+                </div>
+
+                <div>
+                    <dt>Unacknowledged active incidents</dt>
+                    <dd>{{ unacknowledgedCount() }}</dd>
                 </div>
             </dl>
         </section>
 
-        <app-alert-list title="Current alerts" [limit]="3" [showAcknowledged]="false" [showViewAll]="true" />
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">INVESTIGATION QUEUE</span>
+                    <h2>Current alerts</h2>
+                </div>
+
+                <a class="text-link" routerLink="/alerts">
+                    View all →
+                </a>
+            </div>
+
+            @for (alert of recentAlerts(); track alert.id) {
+            <article class="dashboard-alert">
+                <span class="status-badge" [attr.data-status]="alert.severity">
+                    {{ alert.severity }}
+                </span>
+
+                <h3>{{ alert.title }}</h3>
+
+                <p>
+                    {{ alert.meterId || alert.checkpointId || 'Network condition' }}
+                    · {{ alert.status }}
+                </p>
+
+                <a class="text-link" routerLink="/incidents" [queryParams]="{ id: alert.id }">
+                    Open investigation →
+                </a>
+            </article>
+            } @empty {
+            <p>
+                No active incidents are currently accessible to your account.
+            </p>
+            }
+        </section>
     </div>
 </div>
-
-<app-readings-chart />
 
 <section class="panel">
     <div class="panel-heading">
         <div>
-            <span class="eyebrow">POWER BALANCE</span>
-            <h2>Where the electricity goes</h2>
+            <span class="eyebrow">MONITORING RESULTS</span>
+            <h2>Latest saved analysis</h2>
         </div>
 
-        <a class="text-link" routerLink="/analysis">
-            Analyse this scenario →
+        <a class="button" routerLink="/analysis">
+            Review analysis →
         </a>
     </div>
 
-    <div class="balance-grid">
-        <div class="balance-item">
-            <span>Transformer supply</span>
-            <strong>
-                {{ simulation.transformerSupplyKw() | number: '1.2-2' }}
-                <small>kW</small>
-            </strong>
-        </div>
-
-        <div class="balance-item">
-            <span>Expected technical loss</span>
-            <strong>
-                {{ simulation.technicalLossKw() | number: '1.2-2' }}
-                <small>kW</small>
-            </strong>
-        </div>
-
-        <div class="balance-item">
-            <span>Reported consumption</span>
-            <strong>
-                @if (simulation.reportedConsumptionKw() === null) {
-                —
+    @if (data.run(); as run) {
+    <dl class="detail-list">
+        <div>
+            <dt>Completed</dt>
+            <dd>
+                @if (run.completedAt) {
+                {{ run.completedAt | date: 'dd MMM yyyy, HH:mm' : '+0200' }}
+                SAST
                 } @else {
-                {{ simulation.reportedConsumptionKw() | number: '1.2-2' }}
-                <small>kW</small>
+                Unavailable
                 }
-            </strong>
+            </dd>
         </div>
 
-        <div class="balance-item">
-            <span>Unexplained difference</span>
-            <strong>
-                @if (simulation.unexplainedLossKw() === null) {
-                —
-                } @else {
-                {{ simulation.unexplainedLossKw() | number: '1.2-2' }}
-                <small>kW</small>
-                }
-            </strong>
+        <div>
+            <dt>Households supplied</dt>
+            <dd>{{ run.coverage ?? 0 }}</dd>
         </div>
+
+        <div>
+            <dt>Threshold conditions</dt>
+            <dd>{{ (run.candidates || []).length }}</dd>
+        </div>
+
+        <div>
+            <dt>Validated AI findings</dt>
+            <dd>{{ (run.findings || []).length }}</dd>
+        </div>
+
+        <div>
+            <dt>AI status</dt>
+            <dd>{{ run.aiStatus || 'Unavailable' }}</dd>
+        </div>
+    </dl>
+
+    @if (run.aiError) {
+    <div class="note warning">
+        {{ run.aiError }}
     </div>
+    }
+    } @else {
+    <p>
+        No saved monitoring run is available.
+        An administrator can run monitoring from AI analysis.
+    </p>
+    }
 </section>
+
+<div class="note neutral">
+    Monitoring identifies conditions requiring investigation.
+    Missing telemetry, consumption spikes and reporting discrepancies
+    do not establish electricity theft without human review.
+</div>

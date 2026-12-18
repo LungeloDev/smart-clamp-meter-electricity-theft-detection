@@ -1,234 +1,190 @@
+<section class="reading-banner">
+    <div>
+        <strong>Shared application readings</strong>
+
+        <p>
+            {{ data.meters().length | number }} households
+            · Readings through {{ chatTime(datasetEnd()) }}
+        </p>
+
+        <p>
+            Source: {{ data.dataset()?.source || 'Unavailable' }}.
+            Generated sample readings are separate from measured telemetry.
+        </p>
+    </div>
+
+    @if (auth.member()?.role === 'admin') {
+    <button class="button primary" type="button" [disabled]="analysisPending()" (click)="generateAnalysis()">
+        {{ analysisPending() ? 'Refreshing and analysing…' : 'Refresh readings & analyse' }}
+    </button>
+    }
+</section>
+
+@if (analysisError()) {
+<div class="feedback error" role="alert">
+    {{ analysisError() }}
+</div>
+}
+
+@if (analysisSuccess()) {
+<div class="feedback success" role="status">
+    {{ analysisSuccess() }}
+</div>
+}
+
+@if (data.error()) {
+<div class="feedback error" role="alert">
+    Application data could not be loaded: {{ data.error() }}
+</div>
+}
+
 <header class="page-header">
     <div>
-        <span class="eyebrow">SCENARIO INTELLIGENCE</span>
+        <span class="eyebrow">SHARED NETWORK EVIDENCE</span>
         <h1>AI analysis</h1>
 
         <p class="page-description">
-            Generate an evidence summary and suggested investigation steps
-            from the current simulation snapshot.
+            Review the saved household readings, checkpoint balances
+            and incidents used throughout GridWatch.
         </p>
     </div>
 
-    <div class="header-actions">
-        @if (report()) {
-        <button class="button" type="button" (click)="clearAnalysis()">
-            Clear
-        </button>
-        }
-
-        <button class="button primary" type="button" (click)="generateAnalysis()">
-            {{ report() ? 'Refresh analysis' : 'Generate analysis' }}
-            <span aria-hidden="true">↗</span>
-        </button>
-    </div>
+    <a class="button" routerLink="/network">Inspect network ↗</a>
 </header>
 
-<!-- <div class="analysis-mode">
-    <span class="mode-symbol" aria-hidden="true">✦</span>
-
-    <div>
-        <strong>Local simulation insights</strong>
-        <p>
-            This testing version uses deterministic rules.
-            The chat below separately connects to the AI backend.
-        </p>
-    </div>
-
-    <span class="mode-badge">Rule-based summary</span>
-</div> -->
-
 @if (report(); as result) {
-@if (reportIsOlder()) {
-<div class="note warning">
-    <strong>This report describes an earlier snapshot.</strong>
-    Refresh the analysis to use the current scenario and readings.
-</div>
-}
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">SAVED AI REVIEW</span>
+            <h2>Analysis findings</h2>
 
-<!-- <section class="analysis-hero" [attr.data-status]="result.status">
-    <div class="report-meta">
-        <span class="status-badge" [attr.data-status]="result.status">
+            <p class="panel-description">
+                {{ chatTime(result.completedAt || result.startedAt) }}
+                · Source: {{ result.source }}
+                · AI status: {{ result.aiStatus }}
+            </p>
+        </div>
+    </div>
+
+    <div class="analysis-metrics">
+        <article class="analysis-metric">
+            <span>Households supplied to analysis</span>
+            <strong>{{ result.coverage | number }}</strong>
+        </article>
+
+        <article class="analysis-metric">
+            <span>Validated AI findings</span>
+            <strong>{{ (result.findings || []).length | number }}</strong>
+        </article>
+
+        <article class="analysis-metric">
+            <span>Threshold conditions</span>
+            <strong>{{ (result.candidates || []).length | number }}</strong>
+        </article>
+
+        <article class="analysis-metric">
+            <span>Data freshness when analysed</span>
+            <strong>{{ result.fresh ? 'Recent' : 'Stale' }}</strong>
+        </article>
+    </div>
+
+    @if (result.aiError) {
+    <div class="feedback error" role="status">
+        {{ result.aiError }}
+    </div>
+    }
+
+    @for (finding of result.findings || []; track finding.candidateId) {
+    <article class="saved-finding">
+        <span class="finding-priority">
+            {{ finding.priority }} priority
+        </span>
+
+        <h3>{{ findingTitle(finding) }}</h3>
+
+        <p>
             {{
-            result.status === 'healthy'
-            ? 'Balanced'
-            : result.status === 'incomplete'
-            ? 'Incomplete telemetry'
-            : 'Investigation recommended'
+            finding.assessment === 'review_recommended'
+            ? 'Investigation recommended. This finding requires human review.'
+            : 'The available evidence is insufficient to establish a cause.'
             }}
-        </span>
+        </p>
 
-        <span>
-            {{ result.scenarioName }}
-            · {{ formatTime(result.elapsedSeconds) }}
-        </span>
-    </div>
-
-    <h2>{{ result.headline }}</h2>
-    <p>{{ result.summary }}</p>
-</section> -->
-
-<div class="two-column">
-    <section class="panel">
-        <div class="panel-heading">
-            <div>
-                <span class="eyebrow">OBSERVATIONS</span>
-                <h2>What the snapshot shows</h2>
-            </div>
-        </div>
-
-        <div class="finding-list">
-            @for (finding of result.findings; track finding.title) {
-            <article class="finding" [attr.data-tone]="finding.tone">
-                <span class="finding-indicator" aria-hidden="true"></span>
-
-                <div>
-                    <h3>{{ finding.title }}</h3>
-                    <p>{{ finding.description }}</p>
-                </div>
-            </article>
+        <ul>
+            @for (action of finding.actions; track action) {
+            <li>{{ actionLabel(action) }}</li>
             }
-        </div>
-    </section>
+        </ul>
 
-    <div class="stack">
-        <section class="panel">
-            <div class="panel-heading">
-                <div>
-                    <span class="eyebrow">SNAPSHOT EVIDENCE</span>
-                    <h2>Power balance</h2>
-                </div>
-            </div>
-
-            <dl class="detail-list">
-                <div>
-                    <dt>Transformer supply</dt>
-                    <dd>{{ result.supplyKw | number: '1.2-2' }} kW</dd>
-                </div>
-
-                <div>
-                    <dt>Expected technical loss</dt>
-                    <dd>{{ result.technicalLossKw | number: '1.2-2' }} kW</dd>
-                </div>
-
-                <div>
-                    <dt>Reported consumption</dt>
-                    <dd>
-                        @if (result.reportedKw === null) {
-                        Unavailable
-                        } @else {
-                        {{ result.reportedKw | number: '1.2-2' }} kW
-                        }
-                    </dd>
-                </div>
-
-                <div>
-                    <dt>Unexplained difference</dt>
-                    <dd>
-                        @if (result.unexplainedLossKw === null) {
-                        Unavailable
-                        } @else {
-                        {{ result.unexplainedLossKw | number: '1.2-2' }} kW
-                        }
-                    </dd>
-                </div>
-
-                <div>
-                    <dt>Unexplained proportion</dt>
-                    <dd>
-                        @if (result.unexplainedLossPercentage === null) {
-                        Unavailable
-                        } @else {
-                        {{ result.unexplainedLossPercentage | number: '1.2-2' }}%
-                        }
-                    </dd>
-                </div>
-            </dl>
-        </section>
-
-        <section class="panel recommendations-panel">
-            <div class="panel-heading">
-                <div>
-                    <span class="eyebrow">NEXT STEPS</span>
-                    <h2>Suggested checks</h2>
-                </div>
-            </div>
-
-            <ol class="recommendations">
-                @for (recommendation of result.recommendations; track recommendation) {
-                <li>{{ recommendation }}</li>
-                }
-            </ol>
-
-            <a class="button" routerLink="/network">
-                Inspect network →
-            </a>
-        </section>
-    </div>
-</div>
-} @else {
-<section class="panel analysis-empty">
-    <span class="empty-symbol" aria-hidden="true">✦</span>
-
-    <span class="eyebrow">READY TO ANALYSE</span>
-    <h2>Turn the current readings into a clear explanation.</h2>
-
+        <p class="chat-meta">
+            Evidence:
+            @for (id of finding.evidenceIds; track id) {
+            <span>{{ id }} </span>
+            }
+        </p>
+    </article>
+    } @empty {
     <p>
-        Select a scenario, run or step the simulation, then generate
-        an analysis of its power balance and meter conditions.
+        No validated AI findings were returned for this run.
+        Threshold conditions remain listed below.
     </p>
+    }
 
-    <div class="analysis-capabilities">
-        <span>Network balance</span>
-        <span>Meter differences</span>
-        <span>Telemetry gaps</span>
-        <span>Suggested checks</span>
-    </div>
+    <details>
+        <summary>View threshold conditions</summary>
 
-    <button class="button primary" type="button" (click)="generateAnalysis()">
-        Analyse current snapshot
-    </button>
+        @for (candidate of result.candidates || []; track candidate.id) {
+        <article class="saved-finding">
+            <h3>{{ candidate.title }}</h3>
+
+            <p>
+                {{ candidate.meterId || candidate.checkpointId || 'Network condition' }}
+                · {{ candidate.type }}
+            </p>
+        </article>
+        } @empty {
+        <p>No threshold conditions were detected in this run.</p>
+        }
+    </details>
+</section>
+} @else {
+<section class="panel">
+    <h2>No saved analysis available</h2>
+    <p>
+        An administrator can refresh the readings and run monitoring
+        using the button above.
+    </p>
 </section>
 }
 
-<section class="panel data-chat" aria-labelledby="chat-title">
+<section class="panel data-chat">
     <div class="panel-heading">
         <div>
-            <span class="eyebrow">GRIDWATCH ASSISTANT</span>
-            <h2 id="chat-title">Chat about your application data</h2>
+            <span class="eyebrow">ASK GRIDWATCH</span>
+            <h2>Chat about application data</h2>
+            <p class="panel-description">
+                Ask about readings, consumption patterns and incidents
+                accessible to your account.
+            </p>
         </div>
 
-        <button class="button" type="button" (click)="clearChat()" [disabled]="chatPending() || !chatMessages().length">
+        <button class="button" type="button" [disabled]="chatPending()" (click)="clearChat()">
             New conversation
         </button>
     </div>
 
-    <p class="chat-hint">
-        Chat uses authorised records saved in GridWatch, including household
-        readings, thresholds and
-        {{ auth.isAdmin() ? 'all incidents' : 'your assigned incidents' }}.
-        Replies include links to supporting records.
-    </p>
-
-    <div class="chat-log" role="log" aria-label="AI conversation" aria-live="polite" aria-relevant="additions"
-        [attr.aria-busy]="chatPending()">
-
-        @if (!chatMessages().length) {
-        <p class="chat-hint">
-            Ask a question below or choose a suggested question to get started.
-        </p>
-        }
-
+    <div class="chat-log" role="log" aria-live="polite">
         @for (message of chatMessages(); track message.id) {
         <article class="chat-message" [class.user]="message.role === 'user'">
-
             <p class="chat-speaker">
-                {{ message.role === 'user' ? 'You' : 'GridWatch assistant' }}
+                {{ message.role === 'user' ? 'You' : 'GridWatch AI' }}
             </p>
 
             <div class="chat-text">{{ message.text }}</div>
 
             @if (message.reply; as reply) {
-            <div class="chat-sources" aria-label="Supporting records">
+            <div class="chat-sources">
                 @for (source of reply.sources; track source.id) {
                 <a [routerLink]="sourcePath(source)" [queryParams]="sourceParams(source)">
                     {{ source.label }}
@@ -237,48 +193,50 @@
             </div>
 
             <p class="chat-meta">
-                Inventory covered: {{ reply.coverage }} households
+                {{ reply.coverage }} households supplied
                 · {{ chatTime(reply.answeredAt) }}
             </p>
             }
         </article>
+        } @empty {
+        <p class="chat-hint">
+            Ask a question below or choose a suggested question.
+        </p>
         }
 
         @if (chatPending()) {
-        <p class="chat-thinking" role="status">
-            Reviewing authorised application data…
-        </p>
+        <p role="status">Reviewing application evidence…</p>
         }
     </div>
 
-    <div class="chat-prompts" aria-label="Suggested questions">
+    <div class="chat-prompts">
         @for (prompt of chatPrompts; track prompt) {
-        <button type="button" (click)="sendChat(prompt)" [disabled]="chatPending()">
+        <button type="button" [disabled]="chatPending()" (click)="sendChat(prompt)">
             {{ prompt }}
         </button>
         }
     </div>
 
     @if (chatError()) {
-    <p class="chat-error" role="alert">{{ chatError() }}</p>
+    <div class="feedback error" role="alert">
+        {{ chatError() }}
+    </div>
     }
 
     <form class="chat-form" (ngSubmit)="sendChat()">
         <label for="chat-question">Your question</label>
 
-        <textarea id="chat-question" name="chatQuestion" [(ngModel)]="chatQuestion"
-            placeholder="Ask about readings, consumption patterns or investigations…" rows="3" maxlength="2000"
-            [disabled]="chatPending()" required></textarea>
+        <textarea id="chat-question" name="chatQuestion" [(ngModel)]="chatQuestion" maxlength="2000"
+            [disabled]="chatPending()"
+            placeholder="Ask about readings, consumption patterns or investigations…"></textarea>
 
-        <div class="chat-footer">
-            <p class="chat-hint">
-                {{ chatQuestion.length }}/2,000
-                · AI findings require human review.
-            </p>
+        <p class="chat-hint">
+            {{ chatQuestion.length }}/2,000
+            · AI findings require human review.
+        </p>
 
-            <button class="button primary" type="submit" [disabled]="chatPending() || !chatQuestion.trim()">
-                {{ chatPending() ? 'Preparing reply…' : 'Send question' }}
-            </button>
-        </div>
+        <button class="button primary" type="submit" [disabled]="chatPending() || !chatQuestion.trim()">
+            {{ chatPending() ? 'Reviewing…' : 'Send question' }}
+        </button>
     </form>
 </section>

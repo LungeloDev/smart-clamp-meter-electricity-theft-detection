@@ -1,95 +1,189 @@
 <header class="page-header">
     <div>
-        <span class="eyebrow">NETWORK CONDITIONS</span>
+        <span class="eyebrow">NETWORK MONITORING</span>
         <h1>Alerts</h1>
 
         <p class="page-description">
-            Review reporting anomalies and telemetry interruptions in
-            the current simulation.
+            Review saved monitoring conditions and reported incidents.
+            Acknowledge alerts and follow investigations through to closure.
         </p>
     </div>
 
     <a class="button" routerLink="/analysis">
-        Analyse conditions ↗
+        View analysis ↗
     </a>
 </header>
 
 <div class="metrics-grid">
-    <app-metric-card label="Unacknowledged alerts" [value]="simulation.activeAlerts().length" digitsInfo="1.0-0"
-        tone="info" description="Conditions awaiting your acknowledgement." />
+    <app-metric-card label="Active alerts" [value]="activeAlerts().length" tone="info"
+        description="Accessible incidents awaiting resolution or dismissal." />
 
-    <app-metric-card label="Critical" [value]="criticalCount()" digitsInfo="1.0-0" tone="danger"
-        description="Unacknowledged reporting or unmetered-load conditions." />
+    <app-metric-card label="Critical" [value]="criticalCount()" tone="danger"
+        description="Active conditions requiring priority attention." />
 
-    <app-metric-card label="Warnings" [value]="warningCount()" digitsInfo="1.0-0" tone="warning"
-        description="Unacknowledged communication interruptions." />
+    <app-metric-card label="Warnings" [value]="warningCount()" tone="warning"
+        description="Active conditions requiring investigation." />
 
-    <app-metric-card label="Acknowledged" [value]="acknowledgedCount()" digitsInfo="1.0-0"
-        description="Conditions reviewed within the current scenario." />
+    <app-metric-card label="Acknowledged" [value]="acknowledgedCount()" tone="success"
+        description="Accessible alerts acknowledged by an authorised user." />
 </div>
 
-<div class="filter-bar">
-    <div class="filter-buttons" role="group" aria-label="Filter alerts">
-        <button type="button" [class.selected]="filter() === 'active'" [attr.aria-pressed]="filter() === 'active'"
-            (click)="filter.set('active')">
-            Unacknowledged
-            <span>{{ simulation.activeAlerts().length }}</span>
-        </button>
-
-        <button type="button" [class.selected]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'"
-            (click)="filter.set('all')">
-            All current conditions
-            <span>{{ simulation.alerts().length }}</span>
-        </button>
-    </div>
-
-    <span class="scenario-label">
-        {{ simulation.currentScenario().name }}
-    </span>
+@if (data.error()) {
+<div class="alert-feedback" role="alert">
+    Application data could not be loaded: {{ data.error() }}
 </div>
+}
 
-<app-alert-list [title]="
-    filter() === 'active'
-      ? 'Unacknowledged alerts'
-      : 'All current conditions'
-  " [showAcknowledged]="filter() === 'all'" [showViewAll]="false" [allowAcknowledgement]="true" />
-
-<div class="note neutral">
-    <strong>Acknowledgement records that an alert has been reviewed.</strong>
-    It does not remove the underlying simulated condition.
-    Changing or resetting the scenario clears acknowledgements.
+@if (actionError()) {
+<div class="alert-feedback" role="alert">
+    {{ actionError() }}
 </div>
+}
+
+@if (actionSuccess()) {
+<div class="alert-feedback success" role="status">
+    {{ actionSuccess() }}
+</div>
+}
 
 <section class="panel">
-    <div class="panel-heading">
+    <div class="alert-toolbar">
         <div>
-            <span class="eyebrow">INVESTIGATION</span>
-            <h2>Follow the evidence</h2>
+            <span class="eyebrow">SAVED INCIDENTS</span>
+            <h2>
+                {{ filter() === 'active' ? 'Active alerts' : 'All alerts' }}
+            </h2>
 
             <p class="panel-description">
-                Inspect the network balance first, then review individual
-                meters and their telemetry.
+                {{ visibleAlerts().length }} accessible records.
+                Updates appear automatically when saved to the platform.
             </p>
+        </div>
+
+        <div class="alert-filters" aria-label="Filter alerts">
+            <button class="button" type="button" [class.selected]="filter() === 'active'"
+                [attr.aria-pressed]="filter() === 'active'" (click)="setFilter('active')">
+                Active
+            </button>
+
+            <button class="button" type="button" [class.selected]="filter() === 'all'"
+                [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">
+                All
+            </button>
         </div>
     </div>
 
-    <div class="investigation-links">
-        <a routerLink="/network">
-            <strong>Network simulation</strong>
-            <span>Trace the transformer and checkpoint balance.</span>
-            <b aria-hidden="true">↗</b>
-        </a>
+    @for (alert of visibleAlerts(); track alert.id) {
+    <article class="saved-alert">
+        <div class="saved-alert-header">
+            <div>
+                <div class="alert-tags">
+                    <span class="alert-tag" [class.critical]="alert.severity === 'critical'"
+                        [class.warning]="alert.severity === 'warning'">
+                        {{ alert.severity }}
+                    </span>
 
-        <a routerLink="/meters">
-            <strong>Meter readings</strong>
-            <span>Compare reported readings and communication status.</span>
-            <b aria-hidden="true">↗</b>
-        </a>
+                    <span class="alert-tag">
+                        {{ typeLabel(alert.type) }}
+                    </span>
 
-        <a routerLink="/analysis">
-            <strong>Scenario analysis</strong>
-            <span>Generate a snapshot of the current conditions.</span>
-            <b aria-hidden="true">↗</b>
-        </a>
+                    <span class="alert-tag">
+                        {{ statusLabel(alert.status) }}
+                    </span>
+                </div>
+
+                <h3>{{ alert.title }}</h3>
+            </div>
+
+            @if (alert.acknowledged) {
+            <span class="alert-tag">Acknowledged</span>
+            }
+        </div>
+
+        @if (alert.description) {
+        <p class="alert-description">
+            {{ alert.description }}
+        </p>
+        }
+
+        <div class="alert-meta">
+            <div>
+                Source: {{ sourceLabel(alert.source) }}
+            </div>
+
+            <div>
+                Location:
+                {{ alert.meterId || alert.checkpointId || 'Network-wide condition' }}
+            </div>
+
+            <div>
+                Created:
+                {{ alert.createdAt | date: 'dd MMM yyyy, HH:mm' : '+0200' }} SAST
+            </div>
+
+            <div>
+                Updated:
+                {{ alert.updatedAt | date: 'dd MMM yyyy, HH:mm' : '+0200' }} SAST
+            </div>
+
+            <div>
+                {{
+                alert.assignedTo
+                ? 'Assigned to a technician'
+                : 'Not yet assigned'
+                }}
+            </div>
+
+            @if (alert.humanVerified) {
+            <div>
+                Human verification recorded.
+            </div>
+            }
+        </div>
+
+        <div class="alert-actions">
+            @if (
+            !alert.acknowledged &&
+            alert.status !== 'resolved' &&
+            alert.status !== 'dismissed'
+            ) {
+            <button class="button" type="button" [disabled]="pendingId() !== null" (click)="acknowledge(alert.id)">
+                {{
+                pendingId() === alert.id
+                ? 'Acknowledging…'
+                : 'Acknowledge'
+                }}
+            </button>
+            }
+
+            <a class="button" routerLink="/incidents" [queryParams]="{ id: alert.id }">
+                Open investigation →
+            </a>
+
+            @if (alert.meterId) {
+            <a class="text-link" [routerLink]="['/meters', alert.meterId]">
+                View meter
+            </a>
+            }
+        </div>
+    </article>
+    } @empty {
+    <div class="alert-empty">
+        @if (data.loading()) {
+        Loading application data…
+        } @else if (data.error()) {
+        Alert availability could not be verified.
+        } @else {
+        No {{ filter() === 'active' ? 'active' : '' }}
+        alerts are currently accessible to your account.
+        Check the latest analysis for measurement coverage and freshness.
+        }
     </div>
+    }
 </section>
+
+<div class="note neutral">
+    Consumption spikes, communication failures and reporting discrepancies
+    require different investigation checks. An alert alone does not confirm
+    electricity theft. Acknowledging an alert does not resolve it.
+</div>
